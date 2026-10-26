@@ -22,14 +22,22 @@ curl -fsSL https://raw.githubusercontent.com/odexion/sidy/main/scripts/install.s
 > Paste this line into Terminal. It downloads the latest release, installs it into `/Applications` and opens it, without sudo. After that, Sidy updates itself from the menu bar.
 
 <p align="center">
-  <img src="docs/screenshot.png" width="280" alt="Sidy compact pill with the Claude card open">
+  <img src="docs/sidebar-docked.png" width="270" alt="The sidebar docked against the left screen edge in liquid glass, with the CPU card open beside it">
 </p>
 
 Sidy sits on the edge of your desktop as a slim pill of gauges. Hover a tile to see its detailed card, or click the tile to pin the card open.
 
-By default it sits on the left edge with **Auto-hide** on (Settings → Sidebar → Appearance), tucked off the screen edge like the Dock: push the pointer against that edge and it slides out over your windows, then slips away again when you move off it.
+## Auto-hide
 
-On macOS 26 and later the pill and cards use **Liquid glass**; turn it off in Settings → Sidebar → Appearance for the dark look.
+<p align="center">
+  <img src="docs/sidebar-autohide.gif" width="300" alt="The pointer pushes against the left screen edge, the sidebar slides out, and it slips away again once the pointer leaves">
+</p>
+
+The sidebar stays out of the way until you want it. It waits tucked past the left edge of the screen, like the Dock. Push the pointer against that edge and it slides out over your windows. Move off it and it slips away a moment later. It stays out while you type a note or a time.
+
+While auto-hide is on, the pill hangs flush off the screen edge in the shape of the notch, with the `•••` settings button inside it. Turn **Auto-hide** off in Settings → Sidebar → Appearance and the pill floats on your desktop instead, beneath your windows. The same page moves it to the right edge.
+
+On macOS 26 and later, the pill and its cards are made of **liquid glass** that picks up the colors behind it. Turn it off on the same page for the solid dark look.
 
 ## What it shows
 
@@ -77,7 +85,7 @@ It starts on; turn it off in **Settings → Notch**, or with **Show Notch** in t
 It also shows:
 
 - A running timer counting down beside the notch. A ringing timer or alarm drops down with Stop.
-- Short alerts for plugging in, unplugging and low battery, for a Claude or Codex limit dropping under 20% and 10%, and for the Mac running hot.
+- Short alerts for plugging in, unplugging and low battery, for a Claude or Codex limit dropping under 20% and 10%, and for the Mac running hot. Each has its own switch under Activities.
 
 **AI agents:** turn on **Claude Code** or **Codex** under Settings → AI agents, and the notch tells you when a reply in your terminal finishes or the agent needs your permission. It shows the project and the start of the reply; click it to bring the terminal forward. The AI tab lists your sessions as tiles, colored by state (running, needs you, done or stopped), and shows your Claude and Codex limits when none are running. Codex asks you to approve new hooks once with `/hooks`. Turning a switch on adds Sidy's hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, next to any you already have. Turning it off removes them again, and the file's original is kept once as `.sidy-backup`.
 
@@ -87,14 +95,28 @@ Every part can be switched on or off in the Notch group of Settings, across its 
 
 When a player doesn't share its artwork (browsers often drop it), Sidy looks the track up in the iTunes catalog, sending the title and artist to Apple.
 
+## Settings
+
+<p align="center">
+  <img src="docs/sidebar-settings.png" width="560" alt="The Settings window on the sidebar's Appearance page, with the screen edge, auto-hide, liquid glass and detailed style">
+</p>
+
+Click the `•••` at the bottom of the pill, the `•••` in the open notch, or the gauge icon in the menu bar. Settings has a framed group for the sidebar and one for the notch, each headed by the switch that turns that part on or off:
+
+- **Sidebar:** Appearance (screen edge, auto-hide, liquid glass, and the detailed card grid in place of the pill) and Modules (show, hide and reorder the sections).
+- **Notch:** Behavior, Tabs, Gestures, Activities and AI agents.
+- **General:** launch at login, and Quit.
+
+Every setting has a short explanation under its name. While a group is switched off, its pages fade, with a shortcut to turn it back on.
+
 ## Customizing
 
 - **Reorder:** drag tiles up or down the pill.
 - **Hide a section:** right-click its tile.
 - **Refresh AI usage:** right-click the Claude or Codex tile.
-- **Settings:** click the `•••` under the pill to show or hide sections, reorder them, pick the screen edge, switch to the detailed card grid, or launch Sidy at login.
 - **Notch only:** turn off the **Sidebar** switch in Settings to use Sidy from the notch and the menu bar alone.
 - **Menu bar:** the gauge icon opens Settings, shows or hides the sidebar and the notch, refreshes AI usage, replays the opening animation, checks for updates or quits Sidy.
+- **Quit:** from the menu bar, a tile's right-click menu, Settings → General, or ⌘Q while Settings is open.
 
 ## Install options
 
@@ -121,12 +143,13 @@ Sidy runs from the menu bar and has no Dock icon. It sits at desktop level, so i
 
 ## Updating
 
-Sidy checks for new releases at launch and every 6 hours. When one is out, an orange dot appears on the menu bar icon. Choose **Restart to Update** from its menu, and Sidy downloads the release, replaces itself and relaunches. **Check for Updates…** checks right away. Versions before 1.2.0 can't update themselves, so run the install command again.
+Sidy checks for new releases at launch and every 6 hours. When one is out, an orange dot appears on the menu bar icon. Choose **Restart to Update** from its menu, and Sidy downloads the release, replaces itself and relaunches. **Check for Updates…** checks right away. Releases are signed, and Sidy refuses any download whose signature doesn't match the key built into the app. Versions before 1.2.0 can't update themselves, so run the install command again.
 
 ## How it gets its data
 
 - **System stats** come from public macOS APIs (Mach, IOKit, IOPowerSources).
 - **Claude limits** use the sign-in Claude Code stores in your keychain. **Codex limits** use `~/.codex/auth.json`. Each is sent only to its own provider's usage endpoint. Neither endpoint is officially documented, so either may change.
+- **AI agent alerts:** the Claude Code and Codex hooks pass events to Sidy over a local socket in your user's private temporary folder. Sidy only accepts events sent from your own account.
 - **Now Playing:** macOS only lets Apple-signed processes read the system "now playing" session. Sidy therefore loads a small helper library (`Sources/MediaBridge`) inside `/usr/bin/perl` to read it. This is an unofficial workaround that a future macOS update could break.
 
 ## Performance
@@ -142,6 +165,7 @@ Measured on a MacBook Pro (M4 Pro, 24 GB, macOS 27) running Sidy 1.6.0 with musi
 
 - **Now Playing helper:** the long-running bridge process uses about 0.01% CPU and 4.5 MB. It only wakes when the track or playback changes.
 - **Agent hooks:** each Claude Code or Codex event starts Sidy briefly as a hook, which finishes in about 10 ms. The hooks run in the background, so they never hold up a reply.
+- **Sampling** runs every 2 seconds only while a live gauge is on screen: the sidebar is out with CPU, GPU, memory, network or system showing, or the notch's modules tab is open. Otherwise it drops to once a minute for the battery alerts. It stops while the displays sleep, and AI usage waits until they wake.
 - **Memory** is highest right after launch and settles over the first few minutes. The sidebar-only setup was down to a 34 MB footprint a minute after launch.
 - **Network:** Claude and Codex limits refresh every 5 minutes, and Sidy checks for updates every 6 hours.
 - **Size:** the app is 3.8 MB, and the download is 1.1 MB.
@@ -149,6 +173,7 @@ Measured on a MacBook Pro (M4 Pro, 24 GB, macOS 27) running Sidy 1.6.0 with musi
 ## Building
 
 ```sh
+swift test            # run the tests, as CI does
 ./build.sh            # build/Sidy.app
 ./build.sh --install  # replace the installed copy and launch it
 ./build.sh --release  # also package build/Sidy-<version>-arm64.zip
@@ -156,6 +181,13 @@ swift scripts/make-icon.swift  # regenerate the app icon
 ```
 
 `SIDY_FLOATING=1 .build/debug/Sidy` keeps the panel above other windows while developing. `.build/debug/Sidy --snapshot docs/notch notch` renders the notch images above.
+
+`.build/debug/Sidy --snapshot docs/sidebar desktop` renders the sidebar and Settings images. It shows them in windows behind everything else, so liquid glass renders. It saves the auto-hide frames in `docs/sidebar-autohide/`, and ffmpeg makes the GIF from them:
+
+```sh
+ffmpeg -f concat -i docs/sidebar-autohide/frames.ffconcat -fps_mode vfr \
+  -vf "scale=405:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse" docs/sidebar-autohide.gif
+```
 
 ## Credits
 

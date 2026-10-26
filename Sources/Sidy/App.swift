@@ -55,7 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let subject = args.dropFirst(i + 2).first
             snapshotPinned = subject.flatMap(Module.init)
-            subject == "notch" ? snapshotNotch(to: args[i + 1]) : snapshot(to: args[i + 1])
+            switch subject {
+            case "notch": snapshotNotch(to: args[i + 1])
+            case "desktop": snapshotDesktop(to: args[i + 1])
+            default: snapshot(to: args[i + 1])
+            }
             return
         }
 
@@ -217,23 +221,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func openSettings() {
-        if settingsWindow == nil {
-            let hosting = NSHostingView(rootView: SettingsView().environment(prefs))
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.size),
-                                  styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-            window.title = "Sidy"
-            window.titleVisibility = .hidden
-            window.titlebarAppearsTransparent = true
-            window.isMovableByWindowBackground = true
-            window.appearance = NSAppearance(named: .darkAqua)
-            window.backgroundColor = NSColor(white: 0.055, alpha: 1)
-            window.isReleasedWhenClosed = false
-            window.contentView = hosting
-            window.center()
-            settingsWindow = window
-        }
+        let window = settingsWindow ?? makeSettingsWindow()
+        settingsWindow = window
         NSApp.activate(ignoringOtherApps: true)
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private func makeSettingsWindow() -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.size),
+                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.title = "Sidy"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(white: 0.055, alpha: 1)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: SettingsView().environment(prefs))
+        window.center()
+        return window
     }
 
     @objc func refreshUsage() { usage.refresh() }
@@ -317,6 +323,97 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Dev helper: puts the sidebar on a stand-in desktop in real, offscreen windows, so liquid glass renders, and
+    /// captures `<path>-docked.png` (a card pinned open), `<path>-settings.png` and the frames of the auto-hide slide
+    /// in `<path>-autohide/`, then exits.
+    private func snapshotDesktop(to path: String) {
+        system.start()
+        usage.refresh()
+        media.poll()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [self] in
+            let stage = ShowcaseStage()
+            // Offscreen windows can't be captured, so they wait at desktop level, under every other window.
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: ShowcaseStage.size),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.hasShadow = false
+            window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)))
+            func show(pinned: Module?) {
+                snapshotPinned = pinned
+                window.contentView = NSHostingView(rootView: ShowcaseDesktop(stage: stage) { sidebar(animated: false) })
+                window.orderFrontRegardless()
+            }
+            show(pinned: snapshotPinned ?? .cpu)
+            let settings = makeSettingsWindow()
+            settings.level = window.level
+            settings.orderFrontRegardless()
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+                Self.capture(window, to: "\(path)-docked.png")
+                Self.capture(settings, to: "\(path)-settings.png", shadow: true)
+                settings.orderOut(nil)
+                show(pinned: nil)
+                recordAutoHide(window, stage: stage, to: "\(path)-autohide")
+            }
+        }
+    }
+
+    /// The pointer pushes against the edge, the sidebar slides out, and once the pointer leaves it slips away again.
+    private func recordAutoHide(_ window: NSWindow, stage: ShowcaseStage, to path: String) {
+        typealias Frame = (slide: CGFloat, pointer: CGPoint, delay: Double)
+        let step = 1.0 / 30
+        let away = CGPoint(x: 210, y: 440), edge = CGPoint(x: 2, y: 440), over = CGPoint(x: 40, y: 470)
+        func move(_ from: CGPoint, _ to: CGPoint, slide: CGFloat, count: Int) -> [Frame] {
+            (1...count).map { i in
+                let t = easeInOut(CGFloat(i) / CGFloat(count))
+                return (slide, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t), step)
+            }
+        }
+        func slide(_ from: CGFloat, _ to: CGFloat, pointer: CGPoint, count: Int) -> [Frame] {
+            (1...count).map { i in (from + (to - from) * easeInOut(CGFloat(i) / CGFloat(count)), pointer, step) }
+        }
+        func easeInOut(_ t: CGFloat) -> CGFloat { t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2 }
+
+        var frames: [Frame] = [(0, away, 0.8)]
+        frames += move(away, edge, slide: 0, count: 14)
+        frames += slide(0, 1, pointer: edge, count: 12)
+        frames += move(edge, over, slide: 1, count: 8)
+        frames.append((1, over, 1.6))
+        frames += move(over, away, slide: 1, count: 12)
+        frames.append((1, away, 0.25))
+        frames += slide(1, 0, pointer: away, count: 9)
+        frames.append((0, away, 0.8))
+
+        // ffmpeg turns these into a GIF with a better palette than ImageIO's; see the README's Building section.
+        let folder = URL(fileURLWithPath: path)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var list = "ffconcat version 1.0\n"
+        func next(_ index: Int) {
+            guard index < frames.count else {
+                try? list.write(to: folder.appendingPathComponent("frames.ffconcat"), atomically: true, encoding: .utf8)
+                return NSApp.terminate(nil)
+            }
+            let frame = frames[index]
+            stage.slide = frame.slide
+            stage.pointer = frame.pointer
+            // A beat for SwiftUI to draw the frame before it's captured.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                let name = String(format: "%03d.png", index)
+                Self.capture(window, to: folder.appendingPathComponent(name).path)
+                list += "file \(name)\nduration \(frame.delay)\n"
+                next(index + 1)
+            }
+        }
+        next(0)
+    }
+
+    private static func capture(_ window: NSWindow, to path: String, shadow: Bool = false) {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        task.arguments = ["-x", "-l\(window.windowNumber)"] + (shadow ? [] : ["-o"]) + [path]
+        try? task.run()
+        task.waitUntilExit()
+    }
+
     /// Stand-in album art: a sunset of soft bands, so renders don't show anyone's real cover.
     private static func sampleArtwork() -> Data {
         let image = NSImage(size: NSSize(width: 96, height: 96), flipped: false) { rect in
@@ -362,4 +459,39 @@ extension NSImage {
         image.accessibilityDescription = "Sidy"
         return image
     }()
+}
+
+/// What the auto-hide recording moves from frame to frame.
+@Observable
+final class ShowcaseStage {
+    static let size = CGSize(width: 270, height: 880)
+
+    /// 0 is tucked past the edge, 1 is all the way out.
+    var slide: CGFloat = 1
+    var pointer: CGPoint?
+}
+
+/// A made-up desktop for the snapshot windows: soft blobs of color, so the glass has something to bend.
+private struct ShowcaseDesktop<Content: View>: View {
+    let stage: ShowcaseStage
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [Color(red: 0.12, green: 0.1, blue: 0.3), Color(red: 0.42, green: 0.18, blue: 0.42),
+                                    Color(red: 0.95, green: 0.5, blue: 0.32)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle().fill(Color(red: 1, green: 0.62, blue: 0.3)).frame(width: 260).blur(radius: 70).offset(x: 220, y: 380)
+            Circle().fill(Color(red: 0.3, green: 0.45, blue: 0.95)).frame(width: 240).blur(radius: 80).offset(x: -60, y: 40)
+            Circle().fill(Color(red: 0.85, green: 0.3, blue: 0.55)).frame(width: 200).blur(radius: 60).offset(x: 40, y: 260)
+            // Just past the pill and its shadow: the real slide goes the panel's whole width, mostly out of sight.
+            content.offset(x: -100 * (1 - stage.slide))
+            if let pointer = stage.pointer {
+                let cursor = NSCursor.arrow
+                Image(nsImage: cursor.image)
+                    .offset(x: pointer.x - cursor.hotSpot.x, y: pointer.y - cursor.hotSpot.y)
+            }
+        }
+        .frame(width: ShowcaseStage.size.width, height: ShowcaseStage.size.height)
+        .clipped()
+    }
 }
