@@ -177,3 +177,35 @@ import Testing
         #expect(system.interval == 2)
     }
 }
+
+@Suite struct NowPlayingTests {
+    let spotify: [String: Any] = ["title": "Song", "artist": "Band", "playing": true, "duration": 200.0, "bundle": "com.spotify.client"]
+    let browser: [String: Any] = ["title": "Video", "artist": "Channel", "playing": true, "duration": 600.0, "bundle": "app.zen-browser.zen"]
+
+    @Test func showsMusicAppsAtOnce() {
+        let media = NowPlaying(prefs: Preferences())
+        media.receive(spotify, artwork: nil)
+        #expect(media.title == "Song")
+    }
+
+    @Test func ignoresGIFsAndPausedPreviews() {
+        let media = NowPlaying(prefs: Preferences())
+        var gif = browser
+        gif["duration"] = 6.0
+        media.receive(gif, artwork: nil)
+        var paused = browser
+        paused["playing"] = false
+        media.receive(paused, artwork: nil)
+        #expect(media.title == nil)
+    }
+
+    @Test func showsBrowserTracksOnceTheyKeepPlaying() async throws {
+        let media = NowPlaying(prefs: Preferences())
+        media.receive(spotify, artwork: nil)
+        media.receive(browser, artwork: nil)
+        #expect(media.title == "Song")
+        try await Task.sleep(for: .seconds(NowPlaying.settle + 0.1))
+        media.receive(browser, artwork: nil)
+        #expect(media.title == "Video")
+    }
+}

@@ -15,6 +15,8 @@ final class NowPlaying {
     private var storedArtwork: DotArt?
     private var artworkKey: String?
     @ObservationIgnored private var lookupKey: String?
+    /// A track from outside a music app waiting to show, with when it started playing.
+    @ObservationIgnored private var held: (key: String, since: Date, info: [String: Any], artwork: DotArt?)?
     private var elapsed = 0.0
     private var elapsedAt = Date()
 
@@ -142,7 +144,32 @@ final class NowPlaying {
         return (info, artwork)
     }
 
-    private func receive(_ info: [String: Any], artwork: DotArt?) {
+    /// Browsers and other apps report any video playing with sound, such as a preview under the pointer or a GIF.
+    /// A new track from anything but a music app only shows once it has played a few seconds,
+    /// and clips as short as a GIF never do.
+    static let settle: TimeInterval = 3
+    static let shortestClip: TimeInterval = 30
+
+    func receive(_ info: [String: Any], artwork: DotArt?) {
+        var artwork = artwork
+        if let key = Self.key(info), key != trackKey, Self.apps[info["bundle"] as? String ?? ""] == nil {
+            let duration = info["duration"] as? Double ?? 0
+            guard info["playing"] as? Bool == true, duration == 0 || duration >= Self.shortestClip else { held = nil; return }
+            guard let since = held?.key == key ? held?.since : nil else {
+                held = (key, Date(), info, artwork)
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.settle) { [weak self] in
+                    guard let held = self?.held, held.key == key else { return }
+                    self?.receive(held.info, artwork: held.artwork)
+                }
+                return
+            }
+            artwork = artwork ?? held?.artwork
+            guard Date().timeIntervalSince(since) >= Self.settle else {
+                held = (key, since, info, artwork)
+                return
+            }
+        }
+        held = nil
         apply(info)
         if let artwork {
             storedArtwork = artwork
@@ -230,6 +257,12 @@ final class NowPlaying {
         duration = (info["duration"] as? Double).flatMap { $0 > 0 ? $0 : nil }
         elapsed = info["elapsed"] as? Double ?? 0
         elapsedAt = (info["timestamp"] as? Double).map { Date(timeIntervalSince1970: $0) } ?? Date()
+    }
+
+    /// Matches `trackKey`, for a report not applied yet.
+    private static func key(_ info: [String: Any]) -> String? {
+        guard let title = info["title"] as? String, !title.isEmpty else { return nil }
+        return title + "\u{1F}" + (info["artist"] as? String ?? "")
     }
 
     /// Browsers don't say which site is playing. YouTube Music sends an album, plain YouTube videos don't.

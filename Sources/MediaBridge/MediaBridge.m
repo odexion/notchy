@@ -14,6 +14,11 @@ static void await(void (^body)(dispatch_block_t done)) {
     dispatch_semaphore_wait(semaphore, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
 }
 
+/// JSON has no NaN or infinity, and writing one aborts. Live streams report an infinite duration.
+static NSNumber *finite(NSNumber *number) {
+    return [number isKindOfClass:NSNumber.class] && isfinite(number.doubleValue) ? number : nil;
+}
+
 /// The current track: title, artist, album, duration, elapsed, timestamp, playing, bundle, app,
 /// plus the artwork (base64) unless `have` already names this track ("title\x1Fartist").
 static NSDictionary *snapshot(NSString *have) {
@@ -33,8 +38,8 @@ static NSDictionary *snapshot(NSString *have) {
             result[@"title"] = info[@"kMRMediaRemoteNowPlayingInfoTitle"];
             result[@"artist"] = info[@"kMRMediaRemoteNowPlayingInfoArtist"];
             result[@"album"] = info[@"kMRMediaRemoteNowPlayingInfoAlbum"];
-            result[@"duration"] = info[@"kMRMediaRemoteNowPlayingInfoDuration"];
-            result[@"elapsed"] = info[@"kMRMediaRemoteNowPlayingInfoElapsedTime"];
+            result[@"duration"] = finite(info[@"kMRMediaRemoteNowPlayingInfoDuration"]);
+            result[@"elapsed"] = finite(info[@"kMRMediaRemoteNowPlayingInfoElapsedTime"]);
             NSDate *timestamp = info[@"kMRMediaRemoteNowPlayingInfoTimestamp"];
             if (timestamp) result[@"timestamp"] = @(timestamp.timeIntervalSince1970);
             NSString *title = info[@"kMRMediaRemoteNowPlayingInfoTitle"];
