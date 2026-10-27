@@ -11,22 +11,23 @@ final class Clocks {
 
     // Timer: `duration` is the length it starts from. While running `timerEnd` is set; while paused `pausedLeft` is.
     var duration: TimeInterval { didSet { defaults.set(duration, forKey: "timer.duration") } }
-    private(set) var timerEnd: Date? { didSet { defaults.set(timerEnd, forKey: "timer.end") } }
+    private(set) var timerEnd: Date? { didSet { defaults.set(timerEnd, forKey: "timer.end"); reschedule() } }
     private(set) var pausedLeft: TimeInterval? { didSet { defaults.set(pausedLeft, forKey: "timer.paused") } }
 
     // Alarm: rings every day at hour:minute while on.
     var alarmHour: Int { didSet { defaults.set(alarmHour, forKey: "alarm.hour"); schedule() } }
     var alarmMinute: Int { didSet { defaults.set(alarmMinute, forKey: "alarm.minute"); schedule() } }
     var alarmOn: Bool { didSet { defaults.set(alarmOn, forKey: "alarm.on"); schedule() } }
-    private(set) var alarmNext: Date?
+    private(set) var alarmNext: Date? { didSet { reschedule() } }
 
     private(set) var ringing: Ringing?
     var editing: Field?
-    /// Advances every second so countdowns redraw.
+    /// Advances every second while the timer runs so its countdown redraws, otherwise once a minute.
     private(set) var now = Date()
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var ticker: Timer?
+    @ObservationIgnored private var started = false
     @ObservationIgnored private var sound: NSSound?
     @ObservationIgnored private var silence: DispatchWorkItem?
 
@@ -43,8 +44,28 @@ final class Clocks {
     }
 
     func start() {
-        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        started = true
+        // Timers don't count time asleep, so the next tick could come up to a minute late after waking.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.tick()
+        }
         tick()
+    }
+
+    /// Sets one tick for the next moment anything shown changes: the next second while the timer runs,
+    /// else the next whole minute, or the alarm if that comes first.
+    private func reschedule() {
+        guard started else { return }
+        ticker?.invalidate()
+        let date = Date()
+        var next = timerEnd != nil
+            ? date.addingTimeInterval(1)
+            : Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60 + 60)
+        if let alarmNext, alarmNext < next { next = max(alarmNext, date) }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in self?.tick() }
+        timer.tolerance = timerEnd != nil ? 0.1 : 0.5
+        RunLoop.main.add(timer, forMode: .common)
+        ticker = timer
     }
 
     // MARK: Timer
@@ -59,11 +80,13 @@ final class Clocks {
 
     func startTimer() {
         askPermission()
+        now = Date()
         timerEnd = now.addingTimeInterval(pausedLeft ?? duration)
         pausedLeft = nil
     }
 
     func pauseTimer() {
+        now = Date()
         pausedLeft = timeLeft
         timerEnd = nil
     }
@@ -145,7 +168,7 @@ final class Clocks {
 
     func snooze() {
         stop()
-        alarmNext = now.addingTimeInterval(5 * 60)
+        alarmNext = Date().addingTimeInterval(5 * 60)
     }
 
     private func schedule() {
@@ -182,6 +205,7 @@ final class Clocks {
             schedule()
             if !late { ring(.alarm, "Alarm", alarmTime) }
         }
+        reschedule()
     }
 
     private func ring(_ kind: Ringing, _ title: String, _ body: String) {

@@ -4,6 +4,7 @@ import Observation
 /// Reads the system "Now Playing" session, so Spotify, Music and YouTube Music in any browser all work.
 /// macOS only exposes MediaRemote to Apple-signed processes, so the MediaBridge dylib runs inside /usr/bin/perl.
 /// A long-running bridge process reports changes as they happen; polling takes over if it keeps failing.
+/// Nothing runs while nothing on screen shows the track.
 @Observable
 final class NowPlaying {
     var title: String?
@@ -18,6 +19,7 @@ final class NowPlaying {
     private var elapsedAt = Date()
 
     private let prefs: Preferences
+    /// Polls, and retries the bridge, only while the bridge isn't running.
     private var timer: Timer?
     private var polling = false
     @ObservationIgnored private var stream: Process?
@@ -45,12 +47,28 @@ final class NowPlaying {
 
     init(prefs: Preferences) { self.prefs = prefs }
 
-    func start() {
-        poll()
-        startStream()
-        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            if !wanted { stopStream() } else if stream == nil { startStream(); poll() }
+    func start() { follow() }
+
+    /// Starts or stops the bridge as the track comes into and out of view.
+    func follow() {
+        withObservationTracking { _ = wanted } onChange: {
+            // The delegate lives as long as the app, and reaching it through Main keeps it out of this @Sendable closure.
+            DispatchQueue.main.async { Main.delegate.media.follow() }
+        }
+        update()
+    }
+
+    /// Runs the bridge while the track is wanted, and polls instead while the bridge won't run.
+    private func update() {
+        if wanted, stream == nil { startStream(); poll() }
+        if wanted, stream == nil {
+            guard timer == nil else { return }
+            timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.update() }
+            timer?.tolerance = 1
+        } else {
+            if !wanted { stopStream() }
+            timer?.invalidate()
+            timer = nil
         }
     }
 
@@ -105,6 +123,7 @@ final class NowPlaying {
                 guard let self, self.stream === process else { return }
                 self.stream = nil
                 self.streamFailures += 1
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.update() }
             }
         }
         guard (try? process.run()) != nil else { streamFailures += 1; return }
