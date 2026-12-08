@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
+            if args.dropFirst(i + 2).first == "settings" { return snapshotSettings(to: args[i + 1]) }
             return snapshotNotch(to: args[i + 1])
         }
 
@@ -126,6 +127,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func registerFont() {
         guard let url = Resource.url("Doto", "ttf") else { return }
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+    }
+
+    /// Dev helper: draws Settings' home and each page in an offscreen window to `<path>-settings-<page>.png`, and exits.
+    private func snapshotSettings(to path: String) {
+        let pages: [(String, SettingsPage?)] = [("home", nil)] + SettingsPage.allCases.map { ("\($0)", $0) }
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.size), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = NSHostingView(rootView: SettingsView().environment(prefs).environment(updater).environment(usage))
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderFrontRegardless()
+        func shoot(_ index: Int) {
+            guard index < pages.count else { return NSApp.terminate(nil) }
+            prefs.settingsPage = pages[index].1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+                if let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(path)-settings-\(pages[index].0).png"))
+                }
+                shoot(index + 1)
+            }
+        }
+        shoot(0)
     }
 
     /// Dev helper: renders each state of the notch to `<path>-<state>.png` and exits. A made-up track stands in

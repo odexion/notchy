@@ -1,11 +1,12 @@
 import ServiceManagement
 import SwiftUI
 
-/// A narrow column of pages on the left and the chosen page on the right, so each page stays short enough to read.
+/// A home of cards, one per page, each with a stippled picture, its number and how many of its switches are on.
+/// A card opens its page, which keeps the card as a banner on top.
 struct SettingsView: View {
-    static let size = CGSize(width: 680, height: 600)
-    private static let navWidth: CGFloat = 196
-    private static let rowHeight: CGFloat = 34
+    static let size = CGSize(width: 760, height: 640)
+    private static let pad: CGFloat = 28
+    private static let gap: CGFloat = 12
 
     @Environment(Preferences.self) private var prefs
     @Environment(Updater.self) private var updater
@@ -14,87 +15,62 @@ struct SettingsView: View {
     @State private var hookError: String?
 
     var body: some View {
-        HStack(spacing: 0) {
-            navigation
-            Rectangle().fill(.white.opacity(0.06)).frame(width: 1)
-            page
+        ZStack {
+            if let page = prefs.settingsPage {
+                detail(page).transition(.opacity.combined(with: .scale(scale: 0.985)))
+            } else {
+                home.transition(.opacity)
+            }
         }
+        .animation(.easeOut(duration: 0.2), value: prefs.settingsPage)
         .toggleStyle(DotToggleStyle())
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(Color(white: 0.055))
+        .background(Color(white: 0.03))
         .preferredColorScheme(.dark)
     }
 
-    // MARK: Navigation
+    // MARK: Home
 
-    private var navigation: some View {
+    private var home: some View {
         @Bindable var prefs = prefs
-        return VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("NOTCHY").font(Theme.display(30)).kerning(3).foregroundStyle(Theme.ink)
-                HStack(spacing: 6) {
-                    Circle().fill(Theme.accent).frame(width: 5, height: 5)
-                    Text("Settings").font(Theme.label).foregroundStyle(Theme.muted)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: 3)
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Settings").font(.system(size: 20, weight: .light)).foregroundStyle(Theme.ink)
+                    Text("Notchy \(updater.current)").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                HStack(spacing: 8) {
+                    Text(prefs.notch ? "NOTCH ON" : "NOTCH OFF")
+                        .font(Theme.label)
+                        .foregroundStyle(prefs.notch ? Theme.ink : Theme.muted)
+                    Toggle("", isOn: $prefs.notch)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 26)
-
-            navGroup("Notch", isOn: $prefs.notch, pages: SettingsPage.notchPages)
-
-            Spacer()
-
-            navItem(.general).padding(.horizontal, 6).padding(.bottom, 14)
-
-            Text("VERSION \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "DEV")")
-                .font(Theme.label)
-                .foregroundStyle(Theme.muted.opacity(0.6))
-                .padding(.horizontal, 10)
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 52)
-        .padding(.bottom, 20)
-        .frame(width: Self.navWidth, alignment: .leading)
-        .frame(maxHeight: .infinity)
-        .background(Color(white: 0.035))
-    }
-
-    /// The notch's pages in a framed group, headed by the switch that turns it on.
-    private func navGroup(_ title: String, isOn: Binding<Bool>, pages: [SettingsPage]) -> some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 6) {
-                Circle().fill(isOn.wrappedValue ? Theme.accent : Theme.muted.opacity(0.5)).frame(width: 5, height: 5)
-                Text(title.uppercased()).font(Theme.label).foregroundStyle(isOn.wrappedValue ? Theme.ink : Theme.muted)
-                Spacer()
-                Toggle("", isOn: isOn)
+            LazyVGrid(columns: columns, spacing: Self.gap) {
+                ForEach(SettingsPage.allCases, id: \.self) { page in
+                    PageCard(page: page, status: status(page), alert: page == .general && updater.state != .idle,
+                             dimmed: pageOff(page)) {
+                        prefs.settingsPage = page
+                    }
+                }
             }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            ForEach(pages, id: \.self) { navItem($0).opacity(isOn.wrappedValue ? 1 : 0.5) }
         }
-        .padding(6)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.white.opacity(0.03))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.06), lineWidth: 0.6))
-        )
+        .padding(.horizontal, Self.pad)
+        .padding(.top, 44)
+        .padding(.bottom, Self.pad)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func navItem(_ page: SettingsPage) -> some View {
-        let selected = prefs.settingsPage == page
-        return HStack(spacing: 10) {
-            Image(systemName: page.icon)
-                .font(.system(size: 11, weight: .medium))
-                .frame(width: 16)
-                .foregroundStyle(selected ? Theme.accent : Theme.muted)
-            Text(page.title).font(Theme.body).foregroundStyle(selected ? Theme.ink : Theme.muted)
-            Spacer()
+    /// The corner of a card: how many of its switches are on, or the version and any waiting update.
+    private func status(_ page: SettingsPage) -> String {
+        if page == .general {
+            if case .available(let version) = updater.state { return "\(version) READY" }
+            return "V\(updater.current)"
         }
-        .padding(.horizontal, 10)
-        .frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(selected ? 0.07 : 0)))
-        .contentShape(Rectangle())
-        .onTapGesture { prefs.settingsPage = page }
+        let on = page.features.filter(prefs.has).count
+        return "\(on) OF \(page.features.count) ON"
     }
 
     /// A page of the notch while the notch is switched off.
@@ -102,17 +78,20 @@ struct SettingsView: View {
 
     // MARK: Pages
 
-    @ViewBuilder
-    private var page: some View {
+    private func detail(_ current: SettingsPage) -> some View {
         @Bindable var prefs = prefs
-        let current = prefs.settingsPage
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(current.title).font(.system(size: 20, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.ink)
-                Text(current.subtitle).font(Theme.body).foregroundStyle(Theme.muted)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold))
+                Text("All settings").font(.system(size: 11.5))
             }
-            .padding(.horizontal, 4)
-            .padding(.bottom, 20)
+            .foregroundStyle(Theme.muted)
+            .contentShape(Rectangle())
+            .onTapGesture { prefs.settingsPage = nil }
+            .padding(.bottom, 14)
+
+            banner(current)
+                .padding(.bottom, 20)
 
             if pageOff(current) {
                 offNotice("Notch", isOn: $prefs.notch)
@@ -124,9 +103,33 @@ struct SettingsView: View {
             .scrollIndicators(.never)
             .dimmed(pageOff(current))
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 48)
+        .padding(.horizontal, Self.pad)
+        .padding(.top, 44)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// The page's card laid on its side: words on the left, its picture spilling out on the right.
+    private func banner(_ page: SettingsPage) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(page.cardTitle.replacingOccurrences(of: "\n", with: " "))
+                    .font(.system(size: 20, weight: .light))
+                    .foregroundStyle(Theme.ink)
+                Text(page.subtitle).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+                Spacer(minLength: 0)
+                Text(status(page)).font(Theme.label).foregroundStyle(Theme.muted)
+            }
+            .padding(18)
+            Spacer(minLength: 0)
+            ZStack(alignment: .topTrailing) {
+                Stipple(shape: page.stipple).frame(width: 210, height: 210).offset(x: 20, y: -30)
+                Text(page.index).font(Theme.label).foregroundStyle(Theme.muted).padding(14)
+            }
+            .frame(width: 220, height: 112, alignment: .topTrailing)
+            .clipped()
+        }
+        .frame(height: 112)
+        .cardSurface()
     }
 
     @ViewBuilder
@@ -347,9 +350,9 @@ struct SettingsView: View {
                     .foregroundStyle(Theme.muted)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(Theme.body).foregroundStyle(Theme.ink)
+                Text(title).font(.system(size: 12.5)).foregroundStyle(Theme.ink)
                 Text(detail)
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(.system(size: 11))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -368,16 +371,72 @@ private extension View {
         opacity(off ? 0.4 : 1).disabled(off)
     }
 
-    /// The widget's card look, reused for settings groups.
-    func panel() -> some View {
+    /// Settings groups in the same dark card as the home's.
+    func panel() -> some View { cardSurface(radius: 16) }
+}
+
+extension View {
+    /// Near-black, a faint lift at the top and a hairline edge, like the cards on Settings' home.
+    func cardSurface(radius: CGFloat = 18, lit: Bool = false) -> some View {
         background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(LinearGradient(colors: [Color(white: 0.12), Color(white: 0.085)], startPoint: .top, endPoint: .bottom))
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(LinearGradient(colors: [Color(white: lit ? 0.1 : 0.075), Color(white: 0.045)], startPoint: .top, endPoint: .bottom))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(.white.opacity(0.07), lineWidth: 0.6)
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(.white.opacity(lit ? 0.14 : 0.07), lineWidth: 0.6)
                 )
         )
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+/// One page on Settings' home, after the stippled feature cards in the reference: a two-line name and a quiet
+/// line under it at the top, its number in the corner, the picture filling the middle, and a footer.
+private struct PageCard: View {
+    let page: SettingsPage
+    let status: String
+    var alert = false
+    var dimmed = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(page.cardTitle)
+                        .font(.system(size: 13.5, weight: .regular))
+                        .foregroundStyle(Theme.ink)
+                        .lineSpacing(1)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(page.cardSubtitle)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Text(page.index).font(Theme.label).foregroundStyle(Theme.muted)
+            }
+            // Larger than its space, so the picture spills to the card's edges like the reference's.
+            Stipple(shape: page.stipple, glow: hovering ? 1 : 0.7)
+                .scaleEffect(1.3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack(spacing: 6) {
+                Capsule().fill(Theme.ink.opacity(0.85)).frame(width: 11, height: 4)
+                Text("Notchy").font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.85))
+                Spacer(minLength: 4)
+                if alert { Circle().fill(Theme.accent).frame(width: 4, height: 4) }
+                Text(status).font(Theme.label).foregroundStyle(alert ? Theme.accent : Theme.muted)
+            }
+        }
+        .padding(16)
+        .frame(height: 262)
+        .cardSurface(lit: hovering)
+        .scaleEffect(hovering ? 1.012 : 1)
+        .opacity(dimmed ? 0.45 : 1)
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .onHover { over in withAnimation(.easeOut(duration: 0.18)) { hovering = over } }
+        .onTapGesture(perform: action)
     }
 }
 

@@ -34,6 +34,54 @@ enum SettingsPage: CaseIterable {
         }
     }
 
+    /// The card's name on Settings' home, in two short lines.
+    var cardTitle: String {
+        switch self {
+        case .notch: "Opening &\nDisplay"
+        case .tabs: "Notch\nTabs"
+        case .gestures: "Trackpad\nGestures"
+        case .activities: "Live\nActivities"
+        case .agents: "AI\nAgents"
+        case .general: "General &\nUpdates"
+        }
+    }
+
+    var cardSubtitle: String {
+        switch self {
+        case .notch: "Where it shows, how it opens"
+        case .tabs: "Pages beside the camera"
+        case .gestures: "Two fingers on the notch"
+        case .activities: "What drops down on its own"
+        case .agents: "Claude Code and Codex"
+        case .general: "Updates, login and quit"
+        }
+    }
+
+    var index: String { String(format: "%03d", (Self.allCases.firstIndex(of: self) ?? 0) + 1) }
+
+    var stipple: Stipple.Shape {
+        switch self {
+        case .notch: .island
+        case .tabs: .stack
+        case .gestures: .swipe
+        case .activities: .ripple
+        case .agents: .burst
+        case .general: .spiral
+        }
+    }
+
+    /// The switches a page holds, for the count on its card.
+    var features: [NotchFeature] {
+        switch self {
+        case .notch: NotchFeature.behavior
+        case .tabs: NotchFeature.tabs
+        case .gestures: NotchFeature.gestures
+        case .activities: NotchFeature.musicAndClocks + NotchFeature.system + NotchFeature.devices + [.limits]
+        case .agents: NotchFeature.agents
+        case .general: []
+        }
+    }
+
     var icon: String {
         switch self {
         case .notch: "cursorarrow.motionlines"
@@ -145,8 +193,8 @@ final class Preferences {
         didSet { defaults.set(notchFeatures.map(\.rawValue), forKey: "notch.features"); onLayoutChange?() }
     }
 
-    /// Not saved: Settings shows whichever page was last asked for.
-    var settingsPage = SettingsPage.notch
+    /// Not saved: Settings shows whichever page was last asked for, or its home of cards when nil.
+    var settingsPage: SettingsPage?
 
     @ObservationIgnored var onLayoutChange: (() -> Void)?
 

@@ -64,6 +64,10 @@ Requires an Apple silicon Mac running macOS 14 or later. The installer puts Notc
 - **Gestures:** use two fingers on the notch. Swipe down to open, up to close or to dismiss a card, and sideways to change tracks. Scroll on the music tab for the volume.
 - **Haptics:** a light tap on the trackpad for swipes, each step of the timer dial, a card arriving and a timer going off. Clicks get none, since the trackpad already clicks.
 
+<p align="center">
+  <img src="docs/settings.png" width="560" alt="Settings: six dark cards, each with a stippled orange picture, a two-line name, its number and how many of its switches are on">
+</p>
+
 Every part has its own switch in Settings. Open Settings from the `•••` in the open notch, or by opening Notchy again (from Spotlight, Launchpad or Finder) while it runs. Notchy has no menu bar icon and no Dock icon: everything lives in the notch and Settings. On displays without a notch, Notchy hangs from the middle of the menu bar.
 
 ## Updating
@@ -101,7 +105,7 @@ scripts/release.sh <version> <notes.md>  # tag, package, sign and publish a rele
 swift scripts/make-icon.swift  # regenerate the app icon
 ```
 
-`.build/debug/Notchy --snapshot docs/notch notch` renders the images above.
+`.build/debug/Notchy --snapshot docs/notch notch` renders the notch images above, and `.build/debug/Notchy --snapshot docs/notch settings` renders Settings' home and each page.
 
 Releases are signed with the private key at `~/.config/notchy/update-signing-key` (or `$NOTCHY_SIGNING_KEY`), made with `swift scripts/sign-update.swift keygen`. Keep a copy somewhere safe: without it, installed copies can't take another update.
 
