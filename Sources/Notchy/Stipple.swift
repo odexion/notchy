@@ -1,30 +1,69 @@
 import SwiftUI
 
-/// A picture made of a few thousand dots, dense where the shape is and thinning into dust around it, like a stippled
-/// engraving. Each Settings card has one. The dots are worked out once per shape and drawn in a single Canvas pass,
-/// so they cost nothing while Settings sits still.
+/// A picture made of a couple of thousand dots, dense where the shape is and thinning into dust around it, like a
+/// stippled engraving, with short streaks where the dots seem to rush along it. Each Settings card has one. It holds
+/// still: the dots are worked out once per shape and drawn in a few fills, so Settings costs nothing while it's open.
 struct Stipple: View {
     enum Shape: CaseIterable { case island, stack, swipe, ripple, burst, spiral }
 
     let shape: Shape
-    /// 0…1: how strongly the dots show; hovering a card brings it up.
+    /// 0…1: how strongly the dots show.
     var glow: Double = 1
 
     var body: some View {
-        Canvas { context, size in
-            let side = min(size.width, size.height)
-            let origin = CGPoint(x: (size.width - side) / 2, y: (size.height - side) / 2)
-            for dot in Self.dots(for: shape) {
-                let r = dot.radius * side / 220
-                let rect = CGRect(x: origin.x + dot.x * side - r, y: origin.y + dot.y * side - r, width: r * 2, height: r * 2)
-                context.fill(Path(ellipseIn: rect), with: .color(dot.color.opacity(dot.opacity * (0.55 + 0.45 * glow))))
-            }
-        }
-        .drawingGroup()
+        Canvas { context, size in draw(in: &context, size: size) }
     }
 
+    /// Dots are gathered into one path per color and brightness step, so a frame is a couple of dozen fills
+    /// instead of thousands.
+    private static let levels = 8
+
+    private func draw(in context: inout GraphicsContext, size: CGSize) {
+        let side = min(size.width, size.height)
+        let origin = CGPoint(x: (size.width - side) / 2, y: (size.height - side) / 2)
+        let strength = 0.55 + 0.45 * glow
+        // The way everything streams: up and to the right, like the reference's leaves.
+        let flow = CGVector(dx: 0.03 * side, dy: -0.012 * side)
+        var fills = Array(repeating: Path(), count: Self.palette.count * Self.levels)
+        var streaks = fills
+        for dot in Self.dots(for: shape) {
+            // Each dot sits somewhere along its own short run with the flow, brighter mid-run, which scatters the
+            // picture's light the way a moment of motion would.
+            let phase = dot.seed
+            let fade = sin(.pi * phase)
+            let point = CGPoint(x: origin.x + dot.x * side + flow.dx * (phase - 0.5) * dot.drift,
+                                y: origin.y + dot.y * side + flow.dy * (phase - 0.5) * dot.drift)
+            let alpha = dot.opacity * (0.35 + 0.65 * fade)
+            let level = min(Self.levels - 1, Int(alpha * Double(Self.levels)))
+            let bucket = dot.tone * Self.levels + level
+            let r = dot.radius * side / 220
+            // Square, like a screen's pixels: at this size it reads the same as a round dot and draws far faster.
+            fills[bucket].addRect(CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2))
+            if dot.streak {
+                // A short dash trailing behind the dot, the way fast pixels smear.
+                streaks[bucket].move(to: point)
+                streaks[bucket].addLine(to: CGPoint(x: point.x - flow.dx * 0.35, y: point.y - flow.dy * 0.35))
+            }
+        }
+        let width = side / 220 * 0.9
+        for (bucket, path) in fills.enumerated() where !path.isEmpty {
+            let color = Self.palette[bucket / Self.levels]
+            let alpha = (Double(bucket % Self.levels) + 0.5) / Double(Self.levels) * strength
+            context.fill(path, with: .color(color.opacity(alpha)))
+            if !streaks[bucket].isEmpty {
+                context.stroke(streaks[bucket], with: .color(color.opacity(alpha * 0.55)), lineWidth: width)
+            }
+        }
+    }
+
+    /// Orange, amber, and a pale highlight for the sparks.
+    private static let palette = [Theme.accent, Color(red: 1, green: 0.66, blue: 0.3), Color(red: 1, green: 0.86, blue: 0.7)]
+
     private struct Dot {
-        var x: CGFloat, y: CGFloat, radius: CGFloat, opacity: Double, color: Color
+        var x: CGFloat, y: CGFloat, radius: CGFloat, opacity: Double
+        /// Index into `palette`.
+        var tone: Int
+        var seed: Double, drift: CGFloat, streak: Bool, spark: Bool
     }
 
     @MainActor private static var cache: [Shape: [Dot]] = [:]
@@ -32,11 +71,9 @@ struct Stipple: View {
     @MainActor private static func dots(for shape: Shape) -> [Dot] {
         if let dots = cache[shape] { return dots }
         var random = SeededRandom(seed: UInt64(Shape.allCases.firstIndex(of: shape)! + 1) * 0x9E37_79B9)
-        let amber = Color(red: 1, green: 0.66, blue: 0.3)
-        let pale = Color(red: 1, green: 0.86, blue: 0.7)
         var dots: [Dot] = []
         var tries = 0
-        while dots.count < 2800, tries < 120_000 {
+        while dots.count < 1800, tries < 120_000 {
             tries += 1
             let x = random.next(), y = random.next()
             let density = Self.density(shape, x, y)
@@ -47,7 +84,11 @@ struct Stipple: View {
             dots.append(Dot(x: x, y: y,
                             radius: spark ? 1.25 : 0.4 + 0.6 * density * random.next(),
                             opacity: spark ? 1 : 0.25 + 0.65 * density,
-                            color: spark ? pale : mix < 0.65 ? Theme.accent : amber))
+                            tone: spark ? 2 : mix < 0.65 ? 0 : 1,
+                            seed: Double(random.next()),
+                            drift: 0.4 + 1.2 * random.next(),
+                            streak: density > 0.35 && random.next() < 0.22,
+                            spark: spark))
         }
         cache[shape] = dots
         return dots

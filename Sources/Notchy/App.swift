@@ -86,8 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func openSettings() {
-        // A waiting update is the likely reason to open Settings, so it opens where the button is.
-        if updater.state != .idle { prefs.settingsPage = .general }
+        // A waiting update is the likely reason to open Settings, and its button is on the first screen.
+        if updater.state != .idle { prefs.settingsPage = nil }
         let window = settingsWindow ?? makeSettingsWindow()
         settingsWindow = window
         NSApp.activate(ignoringOtherApps: true)
@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Dev helper: draws Settings' home and each page in an offscreen window to `<path>-settings-<page>.png`, and exits.
     private func snapshotSettings(to path: String) {
-        let pages: [(String, SettingsPage?)] = [("home", nil)] + SettingsPage.allCases.map { ("\($0)", $0) }
+        let pages: [(String, SettingsPage?)] = [("home", nil), ("activities", .activities)]
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.size), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)

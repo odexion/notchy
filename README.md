@@ -58,21 +58,21 @@ Requires an Apple silicon Mac running macOS 14 or later. The installer puts Notc
 
 - **Music:** while a track is loaded, the notch widens to show the album art in dots and a waveform in the art's colors. Hover to open the player, with the seek bar and controls. New tracks peek out for a moment.
 - **Timer & alarm:** a ring of dots empties beside the countdown. Click the time to type a length, with an optional name (`tea 3m`, `1h30`, `90min`, `25`), or scroll up and down to dial it. The last four lengths you started sit underneath. The alarm is one line, with its time, when it next rings and a switch.
-- **AI agents:** turn on **Claude Code** or **Codex** under Settings → AI agents. The notch then tells you when a reply finishes or the agent needs your permission. Click the card to bring the terminal forward. With no sessions running, the AI tab shows your Claude and Codex limits.
+- **AI agents:** turn on **Claude Code** or **Codex** on the **AI Agents** card in Settings. The notch then tells you when a reply finishes or the agent needs your permission. Click the card to bring the terminal forward. With no sessions running, the AI tab shows your Claude and Codex limits.
 - **Devices:** cards when the sound output changes, a Bluetooth device connects, the Mac goes offline or comes back, a drive is plugged in (with Eject) or ejected, or a display connects. A green light shows while Caps Lock is on. None of these needs a permission.
 - **Mac:** alerts for plugging in, unplugging, low battery and running hot, and for a Claude or Codex limit dropping under 20% and 10%.
 - **Gestures:** use two fingers on the notch. Swipe down to open, up to close or to dismiss a card, and sideways to change tracks. Scroll on the music tab for the volume.
 - **Haptics:** a light tap on the trackpad for swipes, each step of the timer dial, a card arriving and a timer going off. Clicks get none, since the trackpad already clicks.
 
 <p align="center">
-  <img src="docs/settings.png" width="560" alt="Settings: six dark cards, each with a stippled orange picture, a two-line name, its number and how many of its switches are on">
+  <img src="docs/settings.png" width="560" alt="Settings: six dark cards on one screen, each with a still stippled orange picture, a two-line name, its number and its switches">
 </p>
 
-Every part has its own switch in Settings. Open Settings from the `•••` in the open notch, or by opening Notchy again (from Spotlight, Launchpad or Finder) while it runs. Notchy has no menu bar icon and no Dock icon: everything lives in the notch and Settings. On displays without a notch, Notchy hangs from the middle of the menu bar.
+Every part has its own switch in Settings, all on one screen: each card holds its own switches, and only **Live Activities**, with 13 of them, opens a page of its own. Open Settings from the `•••` in the open notch, or by opening Notchy again (from Spotlight, Launchpad or Finder) while it runs. Notchy has no menu bar icon and no Dock icon: everything lives in the notch and Settings. On displays without a notch, Notchy hangs from the middle of the menu bar.
 
 ## Updating
 
-Notchy checks for new releases at launch and every 6 hours. When one is out, a card drops down from the notch with a **Restart** button, and an orange dot stays on the `•••` until you update. Restart, or **Restart to update** in Settings → General, and Notchy downloads the release, replaces itself and relaunches. **Check** in the same place checks right away. Releases are signed, and Notchy refuses any download whose signature doesn't match the key built into the app. Running the install command again also updates it.
+Notchy checks for new releases at launch and every 6 hours. When one is out, a card drops down from the notch with a **Restart** button, and an orange dot stays on the `•••` until you update. Restart, or **Restart** on the **General & Updates** card in Settings, and Notchy downloads the release, replaces itself and relaunches. **Check** in the same place checks right away. Releases are signed, and Notchy refuses any download whose signature doesn't match the key built into the app. Running the install command again also updates it.
 
 ## Staying light
 
@@ -105,7 +105,7 @@ scripts/release.sh <version> <notes.md>  # tag, package, sign and publish a rele
 swift scripts/make-icon.swift  # regenerate the app icon
 ```
 
-`.build/debug/Notchy --snapshot docs/notch notch` renders the notch images above, and `.build/debug/Notchy --snapshot docs/notch settings` renders Settings' home and each page.
+`.build/debug/Notchy --snapshot docs/notch notch` renders the notch images above, and `.build/debug/Notchy --snapshot docs/notch settings` renders Settings and the Live Activities page.
 
 Releases are signed with the private key at `~/.config/notchy/update-signing-key` (or `$NOTCHY_SIGNING_KEY`), made with `swift scripts/sign-update.swift keygen`. Keep a copy somewhere safe: without it, installed copies can't take another update.
 

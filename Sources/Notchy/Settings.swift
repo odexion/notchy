@@ -1,10 +1,10 @@
 import ServiceManagement
 import SwiftUI
 
-/// A home of cards, one per page, each with a stippled picture, its number and how many of its switches are on.
-/// A card opens its page, which keeps the card as a banner on top.
+/// One screen of cards, one per part of Notchy, each with a still stippled picture behind it, its number and its
+/// switches right on it. Only Live Activities, with too many switches for a card, opens a page of its own.
 struct SettingsView: View {
-    static let size = CGSize(width: 760, height: 640)
+    static let size = CGSize(width: 780, height: 724)
     private static let pad: CGFloat = 28
     private static let gap: CGFloat = 12
 
@@ -16,8 +16,8 @@ struct SettingsView: View {
 
     var body: some View {
         ZStack {
-            if let page = prefs.settingsPage {
-                detail(page).transition(.opacity.combined(with: .scale(scale: 0.985)))
+            if prefs.settingsPage == .activities {
+                detail(.activities).transition(.opacity.combined(with: .scale(scale: 0.985)))
             } else {
                 home.transition(.opacity)
             }
@@ -33,7 +33,7 @@ struct SettingsView: View {
 
     private var home: some View {
         @Bindable var prefs = prefs
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: 3)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Self.gap, alignment: .top), count: 3)
         return VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -49,12 +49,41 @@ struct SettingsView: View {
                 }
             }
             LazyVGrid(columns: columns, spacing: Self.gap) {
-                ForEach(SettingsPage.allCases, id: \.self) { page in
-                    PageCard(page: page, status: status(page), alert: page == .general && updater.state != .idle,
-                             dimmed: pageOff(page)) {
-                        prefs.settingsPage = page
+                card(.notch) {
+                    line("Display", "Built-in uses the main display while the lid is closed") {
+                        SegmentedPicker(selection: $prefs.notchDisplay, options: [(.notched, "Built-in"), (.main, "Main"), (.all, "All")])
+                    }
+                    switches(NotchFeature.behavior)
+                }
+                card(.tabs) {
+                    line("Music", "The player, where the notch opens. Always there") {
+                        Text("ALWAYS").font(Theme.label).foregroundStyle(Theme.muted)
+                    }
+                    switches(NotchFeature.tabs)
+                }
+                card(.gestures) { switches(NotchFeature.gestures) }
+                card(.activities, open: { prefs.settingsPage = .activities }) {
+                    ForEach(Self.activityGroups, id: \.0) { name, features in
+                        line(name, nil) {
+                            Text(count(features)).font(Theme.label).foregroundStyle(Theme.muted)
+                        }
                     }
                 }
+                card(.agents) {
+                    switches(NotchFeature.agents)
+                    if let hookError {
+                        Text(hookError)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.accent)
+                            .lineLimit(2)
+                            .padding(.top, 4)
+                    } else {
+                        line("Replies", "When Claude Code or Codex finishes or needs you, it drops down from the notch") {
+                            Text("WITH EACH").font(Theme.label).foregroundStyle(Theme.muted)
+                        }
+                    }
+                }
+                card(.general) { general }
             }
         }
         .padding(.horizontal, Self.pad)
@@ -63,20 +92,107 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    private static let activityGroups: [(String, [NotchFeature])] = [
+        ("Music & clocks", NotchFeature.musicAndClocks), ("Mac", NotchFeature.system),
+        ("Devices", NotchFeature.devices), ("AI limits", [.limits]),
+    ]
+
+    private func card(_ page: SettingsPage, open: (() -> Void)? = nil, @ViewBuilder rows: @escaping () -> some View) -> some View {
+        let alert = page == .general && updater.state != .idle
+        return SettingsCard(page: page, status: open == nil ? status(page) : "\(count(page.features)) · OPEN ›",
+                            alert: alert, dimmed: pageOff(page), open: open, rows: rows)
+    }
+
+    private func count(_ features: [NotchFeature]) -> String {
+        "\(features.filter(prefs.has).count) OF \(features.count)"
+    }
+
     /// The corner of a card: how many of its switches are on, or the version and any waiting update.
     private func status(_ page: SettingsPage) -> String {
         if page == .general {
             if case .available(let version) = updater.state { return "\(version) READY" }
             return "V\(updater.current)"
         }
-        let on = page.features.filter(prefs.has).count
-        return "\(on) OF \(page.features.count) ON"
+        if page.features.isEmpty { return "" }
+        return "\(count(page.features)) ON"
     }
 
-    /// A page of the notch while the notch is switched off.
+    /// A part of the notch while the notch is switched off.
     private func pageOff(_ page: SettingsPage) -> Bool { page != .general && !prefs.notch }
 
-    // MARK: Pages
+    private func switches(_ features: [NotchFeature]) -> some View {
+        ForEach(features, id: \.self) { feature in
+            line(feature.title, feature.detail) {
+                Toggle("", isOn: Binding(get: { prefs.notchFeatures.contains(feature) }, set: { _ in toggle(feature) }))
+            }
+        }
+    }
+
+    /// A setting on a card: its name and its control, with the longer explanation on hover.
+    private func line(_ title: String, _ detail: String?, @ViewBuilder control: () -> some View) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 6)
+            control()
+        }
+        .frame(height: 27)
+        .contentShape(Rectangle())
+        .help(detail ?? "")
+    }
+
+    @ViewBuilder private var general: some View {
+        line(updateTitle, updateDetail) { updateControl }
+        line("Launch at login", "Opens Notchy when you log in to your Mac") {
+            Toggle("", isOn: $launchAtLogin)
+                .onChange(of: launchAtLogin) { _, enabled in
+                    try? enabled ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+                    launchAtLogin = SMAppService.mainApp.status == .enabled
+                }
+        }
+        line("AI limits", "Claude and Codex limits refresh on their own every 5 minutes while the AI tab or the limit warnings are on") {
+            pillButton("Refresh", action: usage.refresh)
+        }
+        line("Notchy", "Closes the notch until you open Notchy again. Opening it while it runs shows Settings") {
+            pillButton("Quit") { NSApp.terminate(nil) }
+        }
+    }
+
+    private var updateTitle: String {
+        switch updater.state {
+        case .idle: updater.note ?? "Updates"
+        case .available(let version): "\(version) is ready"
+        case .installing: "Downloading…"
+        }
+    }
+
+    private var updateDetail: String {
+        switch updater.state {
+        case .idle: "Notchy checks at launch and every 6 hours, and shows a card in the notch when there's a new version"
+        case .available: "Notchy restarts to finish updating. Everything you've set stays as it is"
+        case .installing: "Notchy restarts on its own once it's done"
+        }
+    }
+
+    @ViewBuilder private var updateControl: some View {
+        switch updater.state {
+        case .idle:
+            if updater.checking {
+                Text("CHECKING…").font(Theme.label).foregroundStyle(Theme.muted)
+            } else {
+                pillButton("Check") { updater.check(manual: true) }
+            }
+        case .available:
+            pillButton("Restart", tint: Theme.accent, action: updater.install)
+        case .installing:
+            DotSpinner().frame(width: 14, height: 14)
+        }
+    }
+
+    // MARK: Live Activities
 
     private func detail(_ current: SettingsPage) -> some View {
         @Bindable var prefs = prefs
@@ -98,7 +214,7 @@ struct SettingsView: View {
             }
 
             ScrollView {
-                content(for: current).padding(.bottom, 24)
+                activities.padding(.bottom, 24)
             }
             .scrollIndicators(.never)
             .dimmed(pageOff(current))
@@ -132,53 +248,7 @@ struct SettingsView: View {
         .cardSurface()
     }
 
-    @ViewBuilder
-    private func content(for page: SettingsPage) -> some View {
-        switch page {
-        case .notch: notch
-        case .tabs: tabs
-        case .gestures: featureSection("On the notch", NotchFeature.gestures)
-        case .activities: activities
-        case .agents: agents
-        case .general: general
-        }
-    }
-
-    private var notch: some View {
-        @Bindable var prefs = prefs
-        return VStack(alignment: .leading, spacing: 22) {
-            section("Display") {
-                row("Display", "Built-in uses the main display while the lid is closed") {
-                    SegmentedPicker(selection: $prefs.notchDisplay, options: [(.notched, "Built-in"), (.main, "Main"), (.all, "All")])
-                }
-            }
-            featureSection("Opening", NotchFeature.behavior)
-        }
-    }
-
-    /// Music is the notch's home and always there; the other tabs join it as icons beside the camera.
-    private var tabs: some View {
-        section("In the open notch", trailing: "icons beside the camera") {
-            row("Music", "The player, where the notch opens. Always there") {
-                Text("ALWAYS").font(Theme.label).foregroundStyle(Theme.muted)
-            }
-            ForEach(NotchFeature.tabs, id: \.self) { feature in
-                divider
-                featureRow(feature)
-            }
-        }
-    }
-
-    private var agents: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            featureSection("Agents", NotchFeature.agents, trailing: "chats in your terminal")
-            if let hookError {
-                Text(hookError).font(Theme.body).foregroundStyle(Theme.accent).padding(.horizontal, 4)
-            }
-        }
-    }
-
-    /// Every alert the notch drops down with. Agent replies come with their agent's switch, so they link there.
+    /// Every alert the notch drops down with. Agent replies come with their agent's switch, so they point there.
     private var activities: some View {
         VStack(alignment: .leading, spacing: 22) {
             featureSection("Music & clocks", NotchFeature.musicAndClocks)
@@ -188,73 +258,12 @@ struct SettingsView: View {
                 featureRow(.limits)
                 divider
                 row("Agent replies", "When Claude Code or Codex finishes or needs you. Comes with each agent's switch") {
-                    Text("AI AGENTS ›")
+                    Text("‹ AI AGENTS")
                         .font(Theme.label)
                         .foregroundStyle(Theme.accent)
                         .contentShape(Rectangle())
-                        .onTapGesture { prefs.settingsPage = .agents }
+                        .onTapGesture { prefs.settingsPage = nil }
                 }
-            }
-        }
-    }
-
-    private var general: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            section("Updates", trailing: "version \(updater.current)") {
-                row(updateTitle, updateDetail) { updateControl }
-            }
-            section("AI limits") {
-                row("Refresh now", "Claude and Codex limits refresh on their own every 5 minutes while the AI tab or the limit warnings are on") {
-                    pillButton("Refresh", action: usage.refresh)
-                }
-            }
-            section("Notchy") { generalRows }
-        }
-    }
-
-    private var updateTitle: String {
-        switch updater.state {
-        case .idle: "Check for updates"
-        case .available(let version): "Notchy \(version) is ready"
-        case .installing: "Downloading the update…"
-        }
-    }
-
-    private var updateDetail: String {
-        switch updater.state {
-        case .idle: updater.note ?? "Notchy checks at launch and every 6 hours, and shows a card in the notch when there's a new version"
-        case .available: "Notchy restarts to finish updating. Everything you've set stays as it is"
-        case .installing: "Notchy restarts on its own once it's done"
-        }
-    }
-
-    @ViewBuilder private var updateControl: some View {
-        switch updater.state {
-        case .idle:
-            if updater.checking {
-                Text("CHECKING…").font(Theme.label).foregroundStyle(Theme.muted)
-            } else {
-                pillButton("Check") { updater.check(manual: true) }
-            }
-        case .available:
-            pillButton("Restart to update", tint: Theme.accent, action: updater.install)
-        case .installing:
-            DotSpinner().frame(width: 14, height: 14)
-        }
-    }
-
-    private var generalRows: some View {
-        VStack(spacing: 0) {
-            row("Launch at login", "Opens Notchy when you log in to your Mac") {
-                Toggle("", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { _, enabled in
-                        try? enabled ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-                        launchAtLogin = SMAppService.mainApp.status == .enabled
-                    }
-            }
-            divider
-            row("Quit Notchy", "Closes the notch until you open Notchy again. Opening it while it runs shows Settings") {
-                pillButton("Quit") { NSApp.terminate(nil) }
             }
         }
     }
@@ -390,14 +399,16 @@ extension View {
     }
 }
 
-/// One page on Settings' home, after the stippled feature cards in the reference: a two-line name and a quiet
-/// line under it at the top, its number in the corner, the picture filling the middle, and a footer.
-private struct PageCard: View {
+/// One part of Notchy on Settings' screen, after the stippled feature cards in the reference: a two-line name and a
+/// quiet line under it at the top, its number in the corner, a still picture behind, its settings at the bottom and
+/// a footer. A card with a page of its own opens it when clicked.
+private struct SettingsCard<Rows: View>: View {
     let page: SettingsPage
     let status: String
     var alert = false
     var dimmed = false
-    let action: () -> Void
+    var open: (() -> Void)?
+    @ViewBuilder let rows: () -> Rows
     @State private var hovering = false
 
     var body: some View {
@@ -417,26 +428,35 @@ private struct PageCard: View {
                 Spacer(minLength: 4)
                 Text(page.index).font(Theme.label).foregroundStyle(Theme.muted)
             }
-            // Larger than its space, so the picture spills to the card's edges like the reference's.
-            Stipple(shape: page.stipple, glow: hovering ? 1 : 0.7)
-                .scaleEffect(1.3)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Spacer(minLength: 8)
+            VStack(spacing: 0) { rows() }
+                .disabled(dimmed)
             HStack(spacing: 6) {
                 Capsule().fill(Theme.ink.opacity(0.85)).frame(width: 11, height: 4)
                 Text("Notchy").font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.85))
                 Spacer(minLength: 4)
                 if alert { Circle().fill(Theme.accent).frame(width: 4, height: 4) }
-                Text(status).font(Theme.label).foregroundStyle(alert ? Theme.accent : Theme.muted)
+                Text(status).font(Theme.label).foregroundStyle(alert || (open != nil && hovering) ? Theme.accent : Theme.muted)
             }
+            .padding(.top, 12)
         }
         .padding(16)
-        .frame(height: 262)
-        .cardSurface(lit: hovering)
-        .scaleEffect(hovering ? 1.012 : 1)
+        .frame(height: 300)
+        // The picture sits behind the top of the card and fades out before the settings, so they read cleanly.
+        .background(alignment: .top) {
+            Stipple(shape: page.stipple, glow: 0.75)
+                .frame(height: 180)
+                .scaleEffect(1.1)
+                .padding(.top, 62)
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .clear, location: 0.95)],
+                                     startPoint: .top, endPoint: .bottom))
+                .allowsHitTesting(false)
+        }
+        .cardSurface(lit: open != nil && hovering)
         .opacity(dimmed ? 0.45 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onHover { over in withAnimation(.easeOut(duration: 0.18)) { hovering = over } }
-        .onTapGesture(perform: action)
+        .onTapGesture { open?() }
     }
 }
 
@@ -470,7 +490,9 @@ private struct SegmentedPicker<Value: Hashable>: View {
                 Text(label.uppercased())
                     .font(Theme.label)
                     .foregroundStyle(selected ? .black : Theme.muted)
-                    .padding(.horizontal, 10)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
                     .frame(height: 20)
                     .background(Capsule().fill(selected ? Theme.ink : .clear))
                     .contentShape(Capsule())
