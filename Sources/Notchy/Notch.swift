@@ -146,7 +146,7 @@ struct NotchView: View {
         .onChange(of: devices.latest?.id) { _, _ in
             if let event = devices.latest { show(event) }
         }
-        // A new version drops down once, with a button to restart into it; the dot on ••• stays until then.
+        // A new version drops down once, with a button to restart into it; the dot on the gear stays until then.
         .onChange(of: updater.state) { _, state in
             guard case .available(let version) = state else { return }
             peek(NotchMessage(icon: .symbol("arrow.down.circle.fill"), title: "Notchy \(version) is ready",
@@ -307,7 +307,7 @@ struct NotchView: View {
                         .padding(.trailing, Self.earInset)
                         .help("Caps Lock is on")
                 } else if playing {
-                    Waveform(playing: media.isPlaying, colors: media.palette).frame(width: 18, height: min(16, glyph - 4))
+                    Waveform(playing: media.isPlaying, bars: 6, colors: media.palette).frame(width: 20, height: min(16, glyph - 4))
                         .padding(.trailing, Self.earInset)
                 } else if agentWorking != nil {
                     DotSpinner(color: Theme.accent).frame(width: glyph - 2, height: glyph - 2).padding(.trailing, Self.earInset)
@@ -473,7 +473,7 @@ struct NotchView: View {
                 .lineLimit(1)
                 Spacer(minLength: 8)
                 if playing {
-                    Waveform(playing: media.isPlaying, colors: media.palette).frame(width: 26, height: 22)
+                    Waveform(playing: media.isPlaying, bars: 9, colors: media.palette).frame(width: 38, height: 22)
                 }
             }
             TimelineView(.animation(minimumInterval: 1, paused: !media.isPlaying)) { context in
@@ -1011,19 +1011,17 @@ private struct NotchTabButton<Glyph: View>: View {
     }
 }
 
-/// "•••" in a round button matching the tab capsule, which opens Settings. An orange dot means an update is waiting.
+/// A gear in a round button matching the tab capsule, which opens Settings. An orange dot means an update is waiting.
 private struct NotchSettingsDots: View {
     var badge = false
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 2.5) {
-            ForEach(0..<3, id: \.self) { _ in
-                Circle().fill(hovering ? Theme.ink : Theme.muted).frame(width: 2.5, height: 2.5)
-            }
-        }
-        .frame(width: 22, height: 22)
+        Image(systemName: "gearshape.fill")
+            .font(.system(size: 10.5, weight: .medium))
+            .foregroundStyle(hovering ? Theme.ink : Theme.muted)
+            .frame(width: 22, height: 22)
         .background(Circle().fill(.white.opacity(hovering ? 0.12 : 0.07)))
         .overlay(alignment: .topTrailing) {
             if badge {

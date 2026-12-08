@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.notch.update()
         }
 
-        // No menu bar icon: Settings opens from the notch's •••, or by opening Notchy again while it runs.
+        // No menu bar icon: Settings opens from the notch's gear, or by opening Notchy again while it runs.
         updater.start()
     }
 

@@ -68,11 +68,11 @@ Requires an Apple silicon Mac running macOS 14 or later. The installer puts Notc
   <img src="docs/settings.png" width="560" alt="Settings: six dark cards on one screen, each with a still stippled orange picture, a two-line name, its number and its switches">
 </p>
 
-Every part has its own switch in Settings, all on one screen: each card holds its own switches, and only **Live Activities**, with 13 of them, opens a page of its own. Open Settings from the `•••` in the open notch, or by opening Notchy again (from Spotlight, Launchpad or Finder) while it runs. Notchy has no menu bar icon and no Dock icon: everything lives in the notch and Settings. On displays without a notch, Notchy hangs from the middle of the menu bar.
+Every part has its own switch in Settings, all on one screen: each card holds its own switches, and only **Live Activities**, with 13 of them, opens a page of its own. Open Settings from the gear in the open notch, or by opening Notchy again (from Spotlight, Launchpad or Finder) while it runs. Notchy has no menu bar icon and no Dock icon: everything lives in the notch and Settings. On displays without a notch, Notchy hangs from the middle of the menu bar.
 
 ## Updating
 
-Notchy checks for new releases at launch and every 6 hours. When one is out, a card drops down from the notch with a **Restart** button, and an orange dot stays on the `•••` until you update. Restart, or **Restart** on the **General & Updates** card in Settings, and Notchy downloads the release, replaces itself and relaunches. **Check** in the same place checks right away. Releases are signed, and Notchy refuses any download whose signature doesn't match the key built into the app. Running the install command again also updates it.
+Notchy checks for new releases at launch and every 6 hours. When one is out, a card drops down from the notch with a **Restart** button, and an orange dot stays on the gear until you update. Restart, or **Restart** on the **General & Updates** card in Settings, and Notchy downloads the release, replaces itself and relaunches. **Check** in the same place checks right away. Releases are signed, and Notchy refuses any download whose signature doesn't match the key built into the app. Running the install command again also updates it.
 
 ## Staying light
 
