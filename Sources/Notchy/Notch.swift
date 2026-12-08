@@ -23,6 +23,8 @@ struct NotchMessage {
     var device = false
     /// A button on a device card, like Eject for a drive.
     var button: (title: String, action: () -> Void)?
+
+    var isBattery: Bool { if case .battery = icon { true } else { false } }
 }
 
 /// Music in the notch. Closed it hugs the camera housing, widening for the track, a running timer or a working agent.
@@ -746,7 +748,7 @@ struct DeviceAlert: View {
             ZStack {
                 Circle().fill(.white.opacity(0.1))
                 IconView(icon: message.icon)
-                    .frame(width: 17, height: 17)
+                    .frame(width: message.isBattery ? 23 : 17, height: 17)
                     .foregroundStyle(message.alert ? Theme.accent : Theme.ink)
             }
             .frame(width: 32, height: 32)

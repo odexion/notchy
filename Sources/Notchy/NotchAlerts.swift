@@ -13,16 +13,16 @@ struct NotchAlerts: ViewModifier {
                 guard prefs.has(.battery), let old, let new, old != new, let battery = system.battery else { return }
                 let level = Format.percent(battery.level) + "%"
                 if new {
-                    show(NotchMessage(icon: .symbol("bolt.fill"), title: "Charging", detail: level))
+                    show(NotchMessage(icon: .battery(level: battery.level, charging: true), title: "Charging", detail: level, device: true))
                 } else {
                     let left = battery.minutesRemaining.map { " · " + Format.duration(Double($0) * 60) } ?? ""
-                    show(NotchMessage(icon: .symbol("battery.75percent"), title: "On battery", detail: level + left))
+                    show(NotchMessage(icon: .battery(level: battery.level, charging: false), title: "On battery", detail: level + left, device: true))
                 }
             }
             .onChange(of: lowBattery) { old, new in
                 guard prefs.has(.lowBattery), new > old, let battery = system.battery else { return }
-                show(NotchMessage(icon: .symbol("battery.25percent"), title: "Battery low",
-                                  detail: Format.percent(battery.level) + "% left", alert: true))
+                show(NotchMessage(icon: .battery(level: battery.level, charging: false), title: "Battery low",
+                                  detail: Format.percent(battery.level) + "% left", alert: true, device: true))
             }
             .onChange(of: usage.claude.windows.map(\.used)) { old, new in
                 limit("Claude", icon: .asset("claude"), state: usage.claude, old: old, new: new)

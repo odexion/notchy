@@ -4,6 +4,8 @@ import Observation
 enum Icon {
     case symbol(String)
     case asset(String)   // SVG in Resources
+    /// A battery filled to `level` (0…1), with a bolt while charging.
+    case battery(level: Double, charging: Bool)
 }
 
 /// The page Settings opens on.

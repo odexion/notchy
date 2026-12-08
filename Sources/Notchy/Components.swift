@@ -31,6 +31,46 @@ struct IconView: View {
             if let image = Resource.image(name) {
                 Image(nsImage: image).resizable().renderingMode(.template).scaledToFit()
             }
+        case .battery(let level, let charging):
+            BatteryGlyph(level: level, charging: charging)
+        }
+    }
+}
+
+/// A battery drawn to fit its space: a rounded case and a cap, filled to the real level. Green with a bolt while
+/// charging, orange at 20% and under, otherwise the color it's given.
+struct BatteryGlyph: View {
+    let level: Double
+    let charging: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = min(geo.size.width, geo.size.height * 2.1)
+            let height = width / 2.1
+            let cap = width * 0.07, body = width - cap - width * 0.03
+            let line = max(1, height * 0.1), inset = line + height * 0.08
+            let low = !charging && level <= 0.2
+            let fill: AnyShapeStyle = charging ? AnyShapeStyle(Theme.done) : low ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.foreground)
+            HStack(spacing: width * 0.03) {
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
+                        .strokeBorder(.foreground.opacity(0.45), lineWidth: line)
+                    RoundedRectangle(cornerRadius: height * 0.16, style: .continuous)
+                        .fill(fill)
+                        .frame(width: max(height * 0.2, (body - inset * 2) * min(max(level, 0), 1)))
+                        .padding(inset)
+                    if charging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: height * 0.62, weight: .bold))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.5), radius: 0.5)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(width: body, height: height)
+                Capsule().fill(.foreground.opacity(0.45)).frame(width: cap, height: height * 0.36)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
     }
 }
