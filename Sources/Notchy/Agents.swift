@@ -111,6 +111,7 @@ enum AgentHooks {
         info["event"] = input["hook_event_name"] as? String
         info["session"] = input["session_id"] as? String
         info["cwd"] = input["cwd"] as? String
+        info["title"] = (input["transcript_path"] as? String).flatMap(chatTitle)
         let message = ["last_assistant_message", "message", "error"].lazy.compactMap { input[$0] as? String }.first
         info["message"] = message.map { String($0.prefix(500)) }
         // The terminal the agent runs in, so the notch can bring it forward.
@@ -118,6 +119,23 @@ enum AgentHooks {
         // Hooks run side by side and can arrive out of order; the time lets Notchy drop stale ones.
         info["time"] = String(Date().timeIntervalSince1970)
         AgentSocket.send(info)
+    }
+
+    /// The chat's title, as Claude Code keeps it in the transcript: a name given to the chat, else the one written
+    /// for it. Only the end of the file is read, since the title is written again as the chat goes on.
+    static func chatTitle(_ path: String) -> String? {
+        guard let file = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? file.close() }
+        let size = (try? file.seekToEnd()) ?? 0
+        try? file.seek(toOffset: size > 1_000_000 ? size - 1_000_000 : 0)
+        guard let data = try? file.readToEnd(), let text = String(data: data, encoding: .utf8) else { return nil }
+        var written: String?
+        for line in text.split(separator: "\n").reversed() where line.contains("title\"") || line.contains("\"summary\"") {
+            guard let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+            if let title = entry["customTitle"] as? String, !title.isEmpty { return title }
+            if written == nil { written = (entry["aiTitle"] ?? (entry["type"] as? String == "summary" ? entry["summary"] : nil)) as? String }
+        }
+        return written
     }
 }
 
@@ -157,12 +175,20 @@ struct AgentSession: Identifiable, Codable {
     let id: String
     let agent: Agent
     var project: String
+    /// The chat's title, when the agent keeps one.
+    var title: String?
     var state: State
     var since: Date
     var message: String?
     var app: String?
     /// When the latest hook for this session ran.
     var updated: Double = 0
+
+    /// What the notch calls the session: the chat's title, else its folder, else the agent.
+    var name: String { title ?? (project.isEmpty ? agent.name : project) }
+
+    /// The folder, shown beside a title.
+    var place: String? { title != nil && !project.isEmpty ? project : nil }
 
     /// The message on one line, without Markdown's leading marks.
     var summary: String? {
@@ -258,6 +284,7 @@ final class Agents {
         guard time >= session.updated else { return }
         session.updated = time
         if let cwd { session.project = URL(fileURLWithPath: cwd).lastPathComponent }
+        session.title = info["title"] ?? session.title
         session.app = info["app"] ?? session.app
         session.since = Date()
         session.message = info["message"]

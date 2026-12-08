@@ -542,7 +542,7 @@ struct NotchView: View {
         case .failed: ("\(session.agent.name) stopped", true)
         default: ("\(session.agent.name) finished", false)
         }
-        return NotchMessage(icon: session.agent.icon, title: title, detail: session.project, body: session.summary,
+        return NotchMessage(icon: session.agent.icon, title: title, detail: session.name, body: session.summary,
                             alert: alert, tint: session.state.color, tab: .ai, action: { [agents] in agents.focus(session) },
                             session: session)
     }
@@ -819,9 +819,13 @@ struct AgentAlert: View {
             AgentBadge(agent: session.agent, state: session.state)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(session.project.isEmpty ? session.agent.name : session.project)
+                    Text(session.name)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.ink)
+                        .layoutPriority(1)
+                    if let place = session.place {
+                        Text(place).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    }
                     Text(headline.uppercased())
                         .font(Theme.label.weight(.bold))
                         .foregroundStyle(color)
@@ -915,9 +919,13 @@ private struct AgentRow: View {
             AgentBadge(agent: session.agent, state: session.state, side: 26)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(session.project.isEmpty ? session.agent.name : session.project)
+                    Text(session.name)
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Theme.ink)
+                        .layoutPriority(1)
+                    if let place = session.place {
+                        Text(place).font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                    }
                     Text(session.state.label.uppercased())
                         .font(Theme.label.weight(.bold))
                         .foregroundStyle(color)

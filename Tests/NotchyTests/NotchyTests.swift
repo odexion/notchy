@@ -89,6 +89,24 @@ import Testing
 }
 
 @Suite struct AgentTests {
+    /// A chat's own name wins over the one written for it, and the latest of each counts.
+    @Test func readsTheChatTitleFromTheTranscript() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "notchy-\(UUID()).jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let lines = [
+            #"{"type":"user","message":"hi"}"#,
+            #"{"type":"ai-title","aiTitle":"Fix the login bug"}"#,
+            #"{"type":"custom-title","customTitle":"Old name"}"#,
+            #"{"type":"custom-title","customTitle":"Sidy improvements"}"#,
+            #"{"type":"assistant","message":"done"}"#,
+        ]
+        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        #expect(AgentHooks.chatTitle(url.path) == "Sidy improvements")
+        try lines.prefix(2).joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        #expect(AgentHooks.chatTitle(url.path) == "Fix the login bug")
+        #expect(AgentHooks.chatTitle("/nonexistent") == nil)
+    }
+
     private func session(_ state: AgentSession.State, hoursAgo: Double, message: String? = nil) -> AgentSession {
         AgentSession(id: UUID().uuidString, agent: .claude, project: "notchy", state: state,
                      since: Date(timeIntervalSinceNow: -hoursAgo * 3600), message: message)
