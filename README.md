@@ -62,14 +62,14 @@ On macOS 26 and later, the pill and its cards are made of **liquid glass** that 
 ## Notch player
 
 <p align="center">
-  <img src="docs/notch-music.png" width="560" alt="The open notch on its music tab, with dotted album art, the seek bar and controls">
+  <img src="docs/notch-music.png" width="560" alt="The open notch on its music tab, with dotted album art, a waveform, the seek bar and controls">
 </p>
 
-It starts on; turn it off in **Settings → Notch**, or with **Show Notch** in the menu bar menu. Music lives in the notch: while a track is loaded, the notch widens to show the album art in dots and a small equalizer. New tracks peek out underneath for a moment. Hover the notch to drop it open on the music tab, with the seek bar and controls. Other tabs hold the timer and alarm controls, and, if you turn them on, your sidebar's gauges and your AI agent sessions. The `•••` beside them opens the notch's settings.
+It starts on; turn it off in **Settings → Notch**, or with **Show Notch** in the menu bar menu. Music lives in the notch: while a track is loaded, the notch widens to show the album art in dots and a waveform in the art's colors. New tracks peek out underneath for a moment. Hover the notch to drop it open, and the art grows into the player, with the seek bar and controls. It opens on the tab you picked last. Other tabs hold the timer and alarm controls, and, if you turn them on, your sidebar's gauges and your AI agent sessions. The `•••` beside them opens the notch's settings.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/notch-closed.png" alt="The closed notch with album art and an equalizer"><br><sub><b>Closed:</b> the track's art and an equalizer beside the camera</sub></td>
+    <td width="50%"><img src="docs/notch-closed.png" alt="The closed notch with album art and a waveform"><br><sub><b>Closed:</b> the track's art and a waveform beside the camera</sub></td>
     <td width="50%"><img src="docs/notch-peek.png" alt="A finished Claude reply peeking out of the notch"><br><sub><b>Peek:</b> a new track or a finished agent reply</sub></td>
   </tr>
   <tr>
@@ -77,7 +77,7 @@ It starts on; turn it off in **Settings → Notch**, or with **Show Notch** in t
     <td><img src="docs/notch-timer.png" alt="The timer and alarm tab"><br><sub><b>Timer &amp; alarm:</b> presets, typed times and the daily alarm</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/notch-ai.png" alt="The AI tab with agent sessions as tiles"><br><sub><b>AI:</b> Claude Code and Codex sessions, colored by state</sub></td>
+    <td><img src="docs/notch-ai.png" alt="The AI tab listing agent sessions with their state and the start of each reply"><br><sub><b>AI:</b> Claude Code and Codex sessions, with their state and reply</sub></td>
     <td></td>
   </tr>
 </table>
@@ -87,9 +87,9 @@ It also shows:
 - A running timer counting down beside the notch. A ringing timer or alarm drops down with Stop.
 - Short alerts for plugging in, unplugging and low battery, for a Claude or Codex limit dropping under 20% and 10%, and for the Mac running hot. Each has its own switch under Activities.
 
-**AI agents:** turn on **Claude Code** or **Codex** under Settings → AI agents, and the notch tells you when a reply in your terminal finishes or the agent needs your permission. It shows the project and the start of the reply; click it to bring the terminal forward. The AI tab lists your sessions as tiles, colored by state (running, needs you, done or stopped), and shows your Claude and Codex limits when none are running. Codex asks you to approve new hooks once with `/hooks`. Turning a switch on adds Sidy's hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, next to any you already have. Turning it off removes them again, and the file's original is kept once as `.sidy-backup`.
+**AI agents:** turn on **Claude Code** or **Codex** under Settings → AI agents, and the notch tells you when a reply in your terminal finishes or the agent needs your permission. Its card shows the project, what happened and the start of the reply, and stays while the pointer is on it; click it to bring the terminal forward. The AI tab lists your sessions with their state (running, needs you, done or stopped) and the start of each reply, and shows your Claude and Codex limits when none are running. Codex asks you to approve new hooks once with `/hooks`. Turning a switch on adds Sidy's hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, next to any you already have. Turning it off removes them again, and the file's original is kept once as `.sidy-backup`.
 
-Gestures work with two fingers on the notch. Swipe down to open and up to close. Swipe sideways to change tracks, and scroll for volume, on the closed notch or the music tab.
+Gestures work with two fingers on the notch. Swipe down to open and up to close or to dismiss a card. Swipe sideways to change tracks, and scroll for volume, on the closed notch or the music tab.
 
 Every part can be switched on or off in the Notch group of Settings, across its Behavior, Tabs, Gestures, Activities and AI agents pages, with each setting explained under its name. Scroll-for-volume, the modules and AI tabs, and the Claude Code and Codex alerts start off. By default the notch sits on the built-in display, or the main one when the lid is closed, and hides while an app is full screen. On displays without a notch, it hangs from the middle of the menu bar.
 

@@ -45,6 +45,8 @@ enum Theme {
     static let attention = Color(red: 1.0, green: 0.85, blue: 0.22)
     static let done = Color(red: 0.16, green: 0.68, blue: 0.42)
     static let failed = Color(red: 1.0, green: 0.3, blue: 0.52)
+    /// Claude's own clay orange, for its mark.
+    static let claude = Color(red: 0.85, green: 0.47, blue: 0.34)
 
     static func display(_ size: CGFloat) -> Font { .custom("Doto", size: size).weight(.black) }
     static let label = Font.system(size: 8.5, weight: .medium, design: .monospaced)
@@ -190,6 +192,8 @@ struct DotMeter: View {
     var count = 24
     var rows = 1
     var alert = false
+    /// Colors every lit dot, e.g. with the album art's color, in place of white with an orange tip.
+    var tint: Color?
 
     var body: some View {
         Canvas { context, size in
@@ -198,7 +202,8 @@ struct DotMeter: View {
             let radius = min(width, height) * 0.32
             let lit = Int((min(max(fraction, 0), 1) * Double(count)).rounded())
             for column in 0..<count {
-                let color: Color = column >= lit ? Theme.dim : (alert || column == lit - 1 ? Theme.accent : Theme.ink)
+                let color: Color = column >= lit ? Theme.dim
+                    : alert ? Theme.accent : tint ?? (column == lit - 1 ? Theme.accent : Theme.ink)
                 for row in 0..<rows {
                     let center = CGPoint(x: (CGFloat(column) + 0.5) * width, y: (CGFloat(row) + 0.5) * height)
                     context.fill(dot(center, radius), with: .color(color))
@@ -320,6 +325,17 @@ struct DotArtwork: View {
     }
 }
 
+extension NowPlaying {
+    /// The album art's color, or the accent when the art has none to give.
+    var tint: Color { palette[0] }
+
+    /// One or two colors from the album art, or the accent when the art has none to give.
+    var palette: [Color] {
+        let colors = (artwork?.palette ?? []).map { Color(red: $0.x, green: $0.y, blue: $0.z) }
+        return colors.isEmpty ? [Theme.accent] : colors
+    }
+}
+
 /// The current track's dotted artwork, or the dotted record when there is none.
 struct NowPlayingArt: View {
     var grid = 24
@@ -334,31 +350,39 @@ struct NowPlayingArt: View {
     }
 }
 
-/// Columns of dots that bounce while music plays and rest on one muted row when paused.
-struct DotEqualizer: View {
+/// Thin capsule bars that swell up and down from their middle while music plays, like the Dynamic Island's
+/// waveform, and rest as short pills when paused.
+struct Waveform: View {
     let playing: Bool
-    var columns = 4
-    var rows = 4
+    var bars = 5
+    /// Blended left to right across the bars; one color fills them all.
+    var colors: [Color] = [Theme.accent]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 12, paused: !playing || reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 24, paused: !playing || reduceMotion)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
-                let width = size.width / CGFloat(columns)
-                let height = size.height / CGFloat(rows)
-                let radius = min(width, height) * 0.32
-                for column in 0..<columns {
-                    // Two out-of-step waves per column, so the bars never move in lockstep.
-                    let c = Double(column)
-                    let level = playing && !reduceMotion ? abs(0.6 * sin(time * (5.1 + c * 1.3) + c) + 0.4 * sin(time * (3.7 - c * 0.6) + c * 2)) : 0
-                    let lit = max(1, Int((level * Double(rows)).rounded(.up)))
-                    for row in 0..<rows {
-                        let color: Color = row >= lit ? Theme.dim : !playing ? Theme.muted : row == lit - 1 ? Theme.accent : Theme.ink
-                        let center = CGPoint(x: (CGFloat(column) + 0.5) * width, y: size.height - (CGFloat(row) + 0.5) * height)
-                        context.fill(dot(center, radius), with: .color(color))
-                    }
+                let pitch = size.width / CGFloat(bars)
+                let width = pitch * 0.5
+                var path = Path()
+                for bar in 0..<bars {
+                    // Two out-of-step waves per bar, so the bars never move in lockstep; the middle ones reach highest.
+                    let b = Double(bar)
+                    let wave = abs(0.6 * sin(time * (5.1 + b * 1.3) + b) + 0.4 * sin(time * (3.7 - b * 0.6) + b * 2))
+                    let middle = Double(bars - 1) / 2
+                    let reach = 1 - 0.35 * abs(b - middle) / max(middle, 1)
+                    let level = playing && !reduceMotion ? wave * reach : 0
+                    let height = max(width, size.height * (0.2 + 0.8 * level))
+                    let rect = CGRect(x: (CGFloat(bar) + 0.5) * pitch - width / 2, y: (size.height - height) / 2,
+                                      width: width, height: height)
+                    path.addPath(Capsule().path(in: rect))
                 }
+                let shading: GraphicsContext.Shading = !playing ? .color(Theme.muted)
+                    : colors.count < 2 ? .color(colors.first ?? Theme.accent)
+                    : .linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: pitch / 2, y: 0),
+                                      endPoint: CGPoint(x: size.width - pitch / 2, y: 0))
+                context.fill(path, with: shading)
             }
         }
     }

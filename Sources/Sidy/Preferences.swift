@@ -172,7 +172,7 @@ enum NotchFeature: String, CaseIterable {
     var detail: String {
         switch self {
         case .hover: "Off: click the notch to open it"
-        case .haptics: "A light tap on the trackpad when the notch opens"
+        case .haptics: "A light tap on the trackpad when the notch opens, an agent's card arrives, or you press a control"
         case .hideInFullScreen: "Tucks the notch away while an app is full screen"
         case .swipeTracks: "Two-finger swipe left for the next track, right for the previous one, on the closed notch or the music tab"
         case .swipeOpen: "Two-finger swipe down on the notch opens it, up closes it"

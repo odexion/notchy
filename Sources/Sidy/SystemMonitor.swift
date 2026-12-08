@@ -48,10 +48,19 @@ final class SystemMonitor {
     @ObservationIgnored private var tick = 0
     @ObservationIgnored private var previousCPU: (busy: Double, total: Double)?
     @ObservationIgnored private var previousNet: (at: Date, counters: [String: (rx: UInt32, tx: UInt32)])?
+    /// The power-change source holds an unretained pointer to the monitor, so it must go before the monitor does.
+    @ObservationIgnored private var powerSource: CFRunLoopSource?
+    @ObservationIgnored private var thermalObserver: NSObjectProtocol?
+
+    deinit {
+        timer?.invalidate()
+        if let powerSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), powerSource, .defaultMode) }
+        if let thermalObserver { NotificationCenter.default.removeObserver(thermalObserver) }
+    }
 
     func start() {
         watchPower()
-        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+        thermalObserver = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.thermal = ProcessInfo.processInfo.thermalState
         }
         pace()
@@ -87,6 +96,7 @@ final class SystemMonitor {
 
     /// Plugging in or unplugging updates the battery right away instead of at the next slow sample.
     private func watchPower() {
+        guard powerSource == nil else { return }
         let context = Unmanaged.passUnretained(self).toOpaque()
         guard let source = IOPSNotificationCreateRunLoopSource({ context in
             guard let context else { return }
@@ -94,6 +104,7 @@ final class SystemMonitor {
             monitor.battery = monitor.sampleBattery()
         }, context)?.takeRetainedValue() else { return }
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
+        powerSource = source
     }
 
     private func sample() {

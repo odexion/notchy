@@ -178,7 +178,8 @@ import Testing
     }
 }
 
-@Suite struct NowPlayingTests {
+/// NowPlaying lives on the main thread in the app, and its own delayed checks run there, so the tests do too.
+@Suite @MainActor struct NowPlayingTests {
     let spotify: [String: Any] = ["title": "Song", "artist": "Band", "playing": true, "duration": 200.0, "bundle": "com.spotify.client"]
     let browser: [String: Any] = ["title": "Video", "artist": "Channel", "playing": true, "duration": 600.0, "bundle": "app.zen-browser.zen"]
 
@@ -207,5 +208,27 @@ import Testing
         try await Task.sleep(for: .seconds(NowPlaying.settle + 0.1))
         media.receive(browser, artwork: nil)
         #expect(media.title == "Video")
+    }
+}
+
+@Suite struct PaletteTests {
+    let purple = SIMD3(0.5, 0.1, 0.7), yellow = SIMD3(1.0, 0.85, 0.2)
+
+    @Test func picksTheMainColorThenAContrastingOne() throws {
+        // Mostly purple with a yellow sun, like the snapshot art.
+        let pixels = Array(repeating: purple, count: 80) + Array(repeating: yellow, count: 20)
+        let palette = DotArt.palette(pixels)
+        try #require(palette.count == 2)
+        #expect(palette[0].z > palette[0].y)  // Purple first.
+        #expect(palette[1].x > palette[1].z)  // Then yellow.
+    }
+
+    @Test func keepsOneColorWhenTheArtHasOne() {
+        let shades = Array(repeating: purple, count: 50) + Array(repeating: purple * 0.6, count: 50)
+        #expect(DotArt.palette(shades).count == 1)
+    }
+
+    @Test func givesNothingForGrayArt() {
+        #expect(DotArt.palette(Array(repeating: SIMD3(0.4, 0.4, 0.4), count: 100)).isEmpty)
     }
 }

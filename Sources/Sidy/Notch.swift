@@ -17,6 +17,8 @@ struct NotchMessage {
     var tab: NotchView.Tab = .music
     /// What clicking the notch does while the note shows.
     var action: (() -> Void)?
+    /// The agent session a finished reply or a request for attention comes from; it gets a fuller card.
+    var session: AgentSession?
 }
 
 /// Music in the notch. Closed it hugs the camera housing, widening for the track, a running timer or a working agent.
@@ -33,13 +35,22 @@ struct NotchView: View {
     /// A peek with a second line.
     private static let peekTallHeight: CGFloat = 42
     private static let ringHeight: CGFloat = 40
+    /// An agent's card under the notch.
+    private static let agentHeight: CGFloat = 66
     /// Keeps the ears' contents clear of the shoulders and bottom corners.
     private static let earInset: CGFloat = 14
     /// Space between the open notch's straight sides and its contents, so nothing crowds the bottom curves.
     private static let openInset: CGFloat = 32
-    /// Springy on the way out, settled on the way back so it tucks into the notch without bouncing.
-    private static let opening = Animation.spring(response: 0.42, dampingFraction: 0.78)
-    private static let closing = Animation.spring(response: 0.38, dampingFraction: 1)
+    /// Springy on the way out, like the Dynamic Island, and nearly settled on the way back so it tucks
+    /// into the notch with only a hint of bounce.
+    private static let opening = Animation.spring(response: 0.4, dampingFraction: 0.74)
+    private static let closing = Animation.spring(response: 0.36, dampingFraction: 0.9)
+    /// Space between the header row and the tab's contents.
+    private static let musicTop: CGFloat = 8
+    /// The album art on the open music tab; the closed notch's art grows into it.
+    private static let artSide: CGFloat = 52
+    /// How long an agent's card stays after the pointer leaves it.
+    private static let cardLinger: TimeInterval = 2.5
     /// How long after a note goes away hovering still opens on its tab.
     private static let noteLinger: TimeInterval = 12
 
@@ -95,6 +106,15 @@ struct NotchView: View {
             case .ringing: ringingPanel.transition(.notchContent)
             case .closed, .peek: compact.transition(.notchContent)
             }
+            // One art view for every state, so it slides and grows between the ear and the open player
+            // instead of fading out in one place and in at another.
+            if let art = artPlacement {
+                NowPlayingArt(grid: 40)
+                    .frame(width: art.side, height: art.side)
+                    .clipShape(RoundedRectangle(cornerRadius: art.side * 0.22, style: .continuous))
+                    .position(art.center)
+                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
         .background(.black)
@@ -112,7 +132,7 @@ struct NotchView: View {
         }
         .onChange(of: agents.announcement) { _, announcement in
             guard let session = announcement.flatMap({ agents.session($0.session) }), prefs.has(session.agent.feature) else { return }
-            peek(message(for: session), for: 6)
+            peek(message(for: session), for: Self.cardDuration(session.state))
         }
         // Stopping a ringing timer or alarm leaves hovering on its tab for a while.
         .onChange(of: ringing) { _, _ in
@@ -140,11 +160,13 @@ struct NotchView: View {
         guard let session = agents.working, prefs.has(session.agent.feature) else { return nil }
         return session
     }
-    /// The AI tab has more sessions than its two rows show, so two-finger scrolls belong to its list.
-    private var agentsScroll: Bool { phase == .open && page == .ai && agents.sessions.count > 4 }
+    /// The agent session whose card is peeking out, if any.
+    private var agentPeek: AgentSession? { phase == .peek ? message?.session : nil }
+    /// The AI tab has more sessions than its three rows show, so two-finger scrolls belong to its list.
+    private var agentsScroll: Bool { phase == .open && page == .ai && agents.sessions.count > 3 }
 
-    /// The timer controls and the session tiles need a little more height than the player.
-    private var tallPage: Bool { page == .clocks || (page == .ai && !agents.sessions.isEmpty) }
+    /// The player, the timer controls and the session tiles need a little more height than the gauges.
+    private var tallPage: Bool { page == .music || page == .clocks || (page == .ai && !agents.sessions.isEmpty) }
 
     /// The open notch's tab, falling back to music when a tab's feature is off.
     private var page: Tab {
@@ -176,6 +198,8 @@ struct NotchView: View {
         switch look {
         case .open: return Self.openSize(notch, tall: tallPage)
         case .ringing: return CGSize(width: max(roomy, 320), height: notch.height + Self.ringHeight)
+        case .peek where agentPeek != nil:
+            return CGSize(width: max(roomy, 410), height: notch.height + Self.agentHeight)
         case .peek:
             let tall = message?.body != nil
             return CGSize(width: roomy + (tall ? 40 : 0), height: notch.height + (tall ? Self.peekTallHeight : Self.peekHeight))
@@ -183,11 +207,24 @@ struct NotchView: View {
         }
     }
 
+    /// Where the album art sits: in the left ear while closed, peeking or ringing, and at the top left
+    /// of the open music tab. Nil while nothing plays or another tab is open.
+    private var artPlacement: (center: CGPoint, side: CGFloat)? {
+        guard playing, agentPeek == nil else { return nil }
+        switch look {
+        case .closed, .peek, .ringing:
+            return (CGPoint(x: Self.earInset + glyph / 2, y: notch.height / 2), glyph)
+        case .open:
+            guard page == .music else { return nil }
+            return (CGPoint(x: Self.openInset + Self.artSide / 2, y: notch.height + Self.musicTop + Self.artSide / 2), Self.artSide)
+        }
+    }
+
     private var shape: NotchShape {
         switch look {
         case .open: NotchShape(top: 16, bottom: 26)
         case .ringing: NotchShape(top: 8, bottom: 18)
-        case .peek: NotchShape(top: 8, bottom: 16)
+        case .peek: NotchShape(top: 8, bottom: agentPeek == nil ? 16 : 24)
         case .closed: NotchShape(top: 6, bottom: notch.height * 0.4)
         }
     }
@@ -197,7 +234,9 @@ struct NotchView: View {
     private var compact: some View {
         VStack(spacing: 0) {
             ears
-            if phase == .peek {
+            if let session = agentPeek {
+                AgentAlert(session: session).frame(height: Self.agentHeight).transition(.notchContent)
+            } else if phase == .peek {
                 peekLine.transition(.notchContent)
             }
         }
@@ -209,7 +248,7 @@ struct NotchView: View {
         HStack(spacing: 0) {
             Group {
                 if playing {
-                    NowPlayingArt(grid: Int(glyph / 2))
+                    Color.clear  // The floating art sits here.
                 } else if timing {
                     DotRing(fraction: clocks.timeLeft / max(clocks.duration, 1), ticks: 24, tickLength: 3, innerDots: false)
                 } else if let agent = agentWorking?.agent {
@@ -217,6 +256,7 @@ struct NotchView: View {
                 }
             }
             .frame(width: glyph, height: glyph)
+            .opacity(agentPeek == nil ? 1 : 0)  // An agent's card has the stage to itself.
             .transition(.notchContent)
             .padding(.leading, Self.earInset)
             .frame(width: max(ear, 1), alignment: .leading)
@@ -232,12 +272,13 @@ struct NotchView: View {
                         .fixedSize()
                         .padding(.trailing, Self.earInset)
                 } else if playing {
-                    DotEqualizer(playing: media.isPlaying).frame(width: 18, height: min(14, glyph - 4))
+                    Waveform(playing: media.isPlaying, colors: media.palette).frame(width: 18, height: min(16, glyph - 4))
                         .padding(.trailing, Self.earInset)
                 } else if agentWorking != nil {
                     DotSpinner(color: Theme.accent).frame(width: glyph - 2, height: glyph - 2).padding(.trailing, Self.earInset)
                 }
             }
+            .opacity(agentPeek == nil ? 1 : 0)
             .transition(.notchContent)
             .frame(width: max(ear, 1), alignment: .trailing)
         }
@@ -301,7 +342,7 @@ struct NotchView: View {
                 case .ai: aiPage
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, Self.musicTop)
             .padding(.bottom, 16)
         }
         .padding(.horizontal, Self.openInset)
@@ -389,32 +430,52 @@ struct NotchView: View {
         .contentShape(Rectangle())
         .help(name)
         .onTapGesture {
+            if tab != value { Haptic.play(.alignment, prefs) }
             withAnimation(Self.opening) { tab = value }
             if value == .ai { usage.refreshIfStale() }
         }
     }
 
+    /// Laid out like the Dynamic Island's player: art, title and a waveform on top, the seek bar between
+    /// its times, and large bare controls underneath, all tinted with the art's color.
     private var musicPage: some View {
-        HStack(spacing: 16) {
-            NowPlayingArt(grid: 40).frame(width: 80, height: 80)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(media.title ?? "Nothing playing")
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(Theme.ink)
-                        Text(media.artist ?? "Spotify · YT Music").font(Theme.label).foregroundStyle(Theme.muted)
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if playing {
-                        DotEqualizer(playing: media.isPlaying).frame(width: 16, height: 12)
-                    }
+        let tint = media.tint
+        return VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                Color.clear.frame(width: Self.artSide, height: Self.artSide)  // The floating art lands here.
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(media.title ?? "Nothing playing")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text(media.artist ?? "Spotify · Music · YT Music")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
                 }
-                Spacer(minLength: 0)
-                SeekBar()
-                MediaControls()
+                .lineLimit(1)
+                Spacer(minLength: 8)
+                if playing {
+                    Waveform(playing: media.isPlaying, colors: media.palette).frame(width: 26, height: 22)
+                }
             }
+            TimelineView(.animation(minimumInterval: 1, paused: !media.isPlaying)) { context in
+                HStack(spacing: 10) {
+                    Text(media.duration == nil ? "" : Format.clock(media.position(at: context.date)))
+                        .frame(width: 30, alignment: .leading)
+                    SeekBar(tint: tint).frame(height: 12)
+                    Text(media.duration.map { "-" + Format.clock(max($0 - media.position(at: context.date), 0)) } ?? "")
+                        .frame(width: 34, alignment: .trailing)
+                }
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundStyle(Theme.muted)
+            }
+            HStack(spacing: 36) {
+                IslandButton(symbol: "backward.fill", size: 15, action: media.previous)
+                IslandButton(symbol: media.isPlaying ? "pause.fill" : "play.fill", size: 21, action: media.playPause)
+                IslandButton(symbol: "forward.fill", size: 15, action: media.next)
+            }
+            .frame(height: 24)
+            .disabled(media.source == nil)
+            .opacity(media.source == nil ? 0.35 : 1)
         }
     }
 
@@ -471,20 +532,21 @@ struct NotchView: View {
         if agents.sessions.isEmpty {
             usagePage
         } else {
-            // Two rows show at a time; more scroll, with a fade at the bottom edge saying so.
+            // Three rows show at a time; more scroll, with a fade at the bottom edge saying so.
             TimelineView(.periodic(from: .now, by: 30)) { _ in
-                // Two tiles a row. There are only ever a dozen, so plain stacks rather than a lazy grid.
-                let ordered = agents.ordered
-                let grid = VStack(spacing: 8) {
-                    ForEach(Array(stride(from: 0, to: ordered.count, by: 2)), id: \.self) { index in
-                        HStack(spacing: 10) {
-                            sessionTile(ordered[index])
-                            if index + 1 < ordered.count { sessionTile(ordered[index + 1]) } else { Color.clear.frame(maxWidth: .infinity) }
-                        }
+                let list = VStack(spacing: 2) {
+                    ForEach(agents.ordered, id: \.id) { session in
+                        AgentRow(session: session)
+                            .onTapGesture { Haptic.play(.alignment, prefs); agents.focus(session) }
+                            .contextMenu {
+                                Button("Remove") { withAnimation(.easeOut(duration: 0.15)) { agents.remove(session) } }
+                                Button("Clear All") { withAnimation(.easeOut(duration: 0.15)) { agents.clear() } }
+                            }
                     }
                 }
+                .environment(agents)
                 if agentsScroll {
-                    ScrollView(.vertical) { grid.padding(.bottom, 12) }
+                    ScrollView(.vertical) { list.padding(.bottom, 12) }
                         .scrollIndicators(.never)
                         .mask(
                             LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.82),
@@ -492,54 +554,9 @@ struct NotchView: View {
                                            startPoint: .top, endPoint: .bottom)
                         )
                 } else {
-                    grid.frame(maxHeight: .infinity, alignment: .top)
+                    list.frame(maxHeight: .infinity, alignment: .top)
                 }
             }
-        }
-    }
-
-    /// A small card per session: the project on top, the colored status and its age underneath.
-    /// Hovering shows the start of the reply; clicking brings the terminal forward.
-    private func sessionTile(_ session: AgentSession) -> some View {
-        let age = -session.since.timeIntervalSinceNow
-        let color = session.state.color
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                IconView(icon: session.agent.icon).frame(width: 11, height: 11).foregroundStyle(Theme.ink)
-                Text(session.project.isEmpty ? session.agent.name : session.project)
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-            }
-            HStack(spacing: 5) {
-                if session.state == .working {
-                    DotSpinner(color: color).frame(width: 9, height: 9)
-                } else {
-                    Circle().fill(color).frame(width: 5, height: 5)
-                }
-                Text(session.state.label).foregroundStyle(color)
-                Spacer(minLength: 4)
-                if age >= 60 {
-                    Text(Format.duration(age)).foregroundStyle(Theme.muted)
-                }
-            }
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
-            .lineLimit(1)
-        }
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        // Barely lifted off the black, so the tiles group the text without looking like buttons.
-        // A session waiting on you gets a faint wash of its color instead.
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(session.state == .waiting ? color.opacity(0.07) : .white.opacity(0.04))
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .help(session.summary ?? session.agent.name)
-        .onTapGesture { agents.focus(session) }
-        .contextMenu {
-            Button("Remove") { withAnimation(.easeOut(duration: 0.15)) { agents.remove(session) } }
-            Button("Clear All") { withAnimation(.easeOut(duration: 0.15)) { agents.clear() } }
         }
     }
 
@@ -550,7 +567,8 @@ struct NotchView: View {
         default: ("\(session.agent.name) finished", false)
         }
         return NotchMessage(icon: session.agent.icon, title: title, detail: session.project, body: session.summary,
-                            alert: alert, tint: session.state.color, tab: .ai, action: { [agents] in agents.focus(session) })
+                            alert: alert, tint: session.state.color, tab: .ai, action: { [agents] in agents.focus(session) },
+                            session: session)
     }
 
     private var usagePage: some View {
@@ -591,6 +609,13 @@ struct NotchView: View {
     private func hover(_ inside: Bool) {
         self.inside = inside
         hoverWork?.cancel()
+        // An agent's card stays put while the pointer is on it, so it can be read and its Open button reached,
+        // and goes a moment after the pointer leaves. Clicking or swiping down still opens the notch.
+        if agentPeek != nil {
+            peekWork?.cancel()
+            if !inside { dismissPeek(after: Self.cardLinger) }
+            return
+        }
         if inside && !prefs.has(.hover) { return }
         let work = DispatchWorkItem { inside ? open(haptic: true) : close() }
         hoverWork = work
@@ -602,12 +627,9 @@ struct NotchView: View {
         guard phase != .open, ringing == nil else { return }
         peekWork?.cancel()
         if haptic { tap() }
-        // Every opening starts on the music tab, whichever tab was left open last time,
-        // unless a note just showed: then it opens on the note's tab.
+        // It opens on the tab picked last, unless a note just showed: then it opens on the note's tab.
         if let noteTab, noteTab.until > Date() {
             tab = noteTab.tab
-        } else {
-            tab = .music
         }
         phase = .open
     }
@@ -620,21 +642,37 @@ struct NotchView: View {
     }
 
     private func peek(_ message: NotchMessage? = nil, for seconds: Double? = nil) {
-        guard phase != .open else { return }
+        // A new track or a battery note doesn't push an agent's card away before it's been seen.
+        guard phase != .open, message?.session != nil || agentPeek == nil else { return }
         self.message = message
         phase = .peek
-        peekWork?.cancel()
-        let work = DispatchWorkItem { if phase == .peek { phase = .closed } }
-        peekWork = work
         let seconds = seconds ?? (message == nil ? 3 : 4)
         // A new track has no message and belongs to the music tab.
         noteTab = (message?.tab ?? .music, Date() + seconds + Self.noteLinger)
+        if message?.session != nil {
+            alertTap(message?.session?.state == .waiting ? .levelChange : .generic)
+            // The pointer may already rest on the notch; then the card waits for it to leave.
+            if inside { peekWork?.cancel(); return }
+        }
+        dismissPeek(after: seconds)
+    }
+
+    private func dismissPeek(after seconds: Double) {
+        peekWork?.cancel()
+        let work = DispatchWorkItem { if phase == .peek { phase = .closed } }
+        peekWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    /// How long an agent's card shows: a request for attention much longer than a finished reply.
+    private static func cardDuration(_ state: AgentSession.State) -> Double {
+        state == .waiting ? 30 : 10
     }
 
     /// Clicking a note acts on it (an agent's note brings its terminal forward); otherwise a click opens the notch.
     private func click() {
         if phase == .peek, let action = message?.action {
+            tap()
             action()
             phase = .closed
         } else if phase != .open {
@@ -642,9 +680,10 @@ struct NotchView: View {
         }
     }
 
-    private func tap() {
-        if prefs.has(.haptics) { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
-    }
+    private func tap() { Haptic.play(.alignment, prefs) }
+
+    /// Agent cards tap as they arrive; it's only felt while a finger rests on the trackpad.
+    private func alertTap(_ pattern: NSHapticFeedbackManager.FeedbackPattern) { Haptic.play(pattern, prefs) }
 
     /// Two-finger swipes: sideways changes tracks, down opens, up closes; up and down on the open music tab
     /// can change the volume instead. Mouse wheels count each notch as its own swipe.
@@ -678,7 +717,12 @@ struct NotchView: View {
             swipe.width < 0 ? media.next() : media.previous()
             tap()
         } else if prefs.has(.swipeOpen), upright, abs(swipe.height) > 30 {
-            if swipe.height > 0, phase != .open {
+            if swipe.height < 0, phase == .peek {
+                swiped = true
+                peekWork?.cancel()
+                phase = .closed
+                tap()
+            } else if swipe.height > 0, phase != .open {
                 swiped = true
                 open(haptic: true)
             } else if swipe.height < 0, phase == .open, !volumeScroll {
@@ -695,6 +739,209 @@ struct NotchView: View {
         let work = DispatchWorkItem { volume = nil }
         volumeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+    }
+}
+
+/// A finished reply or a request for attention, as a card under the notch: the agent's mark with a state dot,
+/// the project and what happened, the start of the reply, and an Open button. Clicking anywhere on it brings the
+/// terminal forward.
+struct AgentAlert: View {
+    let session: AgentSession
+
+    private var headline: String {
+        switch session.state {
+        case .waiting: "Needs you"
+        case .failed: "Stopped"
+        case .working: "Running"
+        case .done: "Finished"
+        }
+    }
+
+    private var fallback: String {
+        switch session.state {
+        case .waiting: "Waiting for your answer in the terminal"
+        case .failed: "The reply stopped with an error"
+        case .working: "Working on it"
+        case .done: "Reply finished"
+        }
+    }
+
+    var body: some View {
+        let color = session.state.color
+        HStack(spacing: 12) {
+            AgentBadge(agent: session.agent, state: session.state)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text(session.project.isEmpty ? session.agent.name : session.project)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text(headline.uppercased())
+                        .font(Theme.label.weight(.bold))
+                        .foregroundStyle(color)
+                }
+                .lineLimit(1)
+                Text(session.summary ?? fallback)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Text("Open")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 13)
+                .frame(height: 24)
+                .background(Capsule().fill(color))
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 4)
+    }
+}
+
+/// The agent's mark on a soft disc of its brand color, with a dot for the session's state.
+/// Waiting on you, a ring pulses out from it; while it works, an arc circles it.
+private struct AgentBadge: View {
+    let agent: Agent
+    let state: AgentSession.State
+    var side: CGFloat = 36
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
+    private var brand: Color { agent == .claude ? Theme.claude : Theme.ink }
+
+    var body: some View {
+        ZStack {
+            if state == .waiting, !reduceMotion {
+                Circle()
+                    .stroke(state.color, lineWidth: 1.5)
+                    .scaleEffect(pulse ? 1.45 : 1)
+                    .opacity(pulse ? 0 : 0.8)
+                    .onAppear {
+                        withAnimation(.easeOut(duration: 1.3).repeatForever(autoreverses: false)) { pulse = true }
+                    }
+            }
+            if state == .working, !reduceMotion {
+                // An arc circling the badge while the agent works.
+                Circle()
+                    .trim(from: 0, to: 0.28)
+                    .stroke(state.color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    .padding(-2.5)
+                    .rotationEffect(.degrees(pulse ? 360 : 0))
+                    .onAppear {
+                        withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { pulse = true }
+                    }
+            }
+            Circle().fill(brand.opacity(0.16))
+            IconView(icon: agent.icon).frame(width: side * 0.5, height: side * 0.5).foregroundStyle(brand)
+        }
+        .frame(width: side, height: side)
+        .overlay(alignment: .bottomTrailing) {
+            let dot = max(8, side * 0.28)
+            Circle().fill(state.color).overlay(Circle().stroke(.black, lineWidth: 2))
+                .frame(width: dot, height: dot)
+            .offset(x: 1, y: 1)
+        }
+    }
+}
+
+/// One session on the AI tab, in the agent cards' style: the badge, the project and its state, the start of the reply,
+/// and how long ago it changed. Hovering lights the row and offers to remove it; clicking brings the terminal forward.
+private struct AgentRow: View {
+    let session: AgentSession
+    @Environment(Agents.self) private var agents
+    @State private var hovering = false
+
+    private var placeholder: String {
+        switch session.state {
+        case .working: "Working on it…"
+        case .waiting: "Waiting for your answer"
+        case .done: "Reply finished"
+        case .failed: "Stopped with an error"
+        }
+    }
+
+    var body: some View {
+        let color = session.state.color
+        let age = -session.since.timeIntervalSinceNow
+        HStack(spacing: 10) {
+            AgentBadge(agent: session.agent, state: session.state, side: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(session.project.isEmpty ? session.agent.name : session.project)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text(session.state.label.uppercased())
+                        .font(Theme.label.weight(.bold))
+                        .foregroundStyle(color)
+                }
+                Text(session.summary ?? placeholder)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 8)
+            if hovering {
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { agents.remove(session) }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.muted)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Remove")
+            } else if age >= 60 {
+                Text(Format.duration(age))
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 32)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(hovering ? .white.opacity(0.07) : session.state == .waiting ? color.opacity(0.08) : .clear)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onHover { hovering = $0 }
+        .help(session.summary ?? session.agent.name)
+    }
+}
+
+/// A bare white control glyph, like the Dynamic Island's, that dims while pressed.
+private struct IslandButton: View {
+    let symbol: String
+    let size: CGFloat
+    let action: () -> Void
+    @Environment(Preferences.self) private var prefs
+
+    var body: some View {
+        Button { Haptic.play(.generic, prefs); action() } label: {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 32, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(IslandPress())
+    }
+}
+
+private struct IslandPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Theme.ink.opacity(configuration.isPressed ? 0.5 : 1))
+            .scaleEffect(configuration.isPressed ? 0.88 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
+/// A tap on the Force Touch trackpad, when haptics are on. macOS only plays it while a finger rests on the trackpad.
+enum Haptic {
+    static func play(_ pattern: NSHapticFeedbackManager.FeedbackPattern, _ prefs: Preferences) {
+        if prefs.has(.haptics) { NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now) }
     }
 }
 

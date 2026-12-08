@@ -291,17 +291,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         agents.start()
         media.preview(title: "Low Tide", artist: "The Dot Matrix", source: "Spotify", duration: 214, elapsed: 83,
                       artwork: DotArt(data: Self.sampleArtwork()))
+        // Every tab on and a few made-up sessions, both put back once the images are saved. Three, since a fourth
+        // would make the list scroll, and scroll views don't render here.
+        let features = prefs.notchFeatures
+        prefs.notchFeatures.formUnion([.modulesTab, .clocks, .usageTab, .claudeCode, .codex])
+        let samples: [(String, String, String, String?)] = [
+            ("claude", "notes", "Stop", "Rewrote the sync script to retry on conflicts."),
+            ("codex", "dotfiles", "UserPromptSubmit", nil),
+            ("claude", "api", "Notification", "Claude needs your permission to use Bash"),
+        ]
+        for (index, (agent, project, event, message)) in samples.enumerated() {
+            var info = ["agent": agent, "session": "sample-\(index)", "event": event, "cwd": "/tmp/\(project)"]
+            info["message"] = message
+            agents.receive(info)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
             let notch = CGSize(width: 200, height: 32)
             let window = NotchView.windowSize(notch)
             // Room under the open notch for its shadow.
             let open = NotchView.openSize(notch).height + 22, tall = NotchView.openSize(notch, tall: true).height + 22
             let finished = NotchMessage(icon: Agent.claude.icon, title: "Claude finished", detail: "sidy",
-                                        body: "Added a notch-only mode and typed timer times.", tint: Theme.done)
+                                        body: "Added a notch-only mode and typed timer times.", tint: Theme.done,
+                                        session: AgentSession(id: "a", agent: .claude, project: "sidy", state: .done, since: Date(),
+                                                              message: "Added a notch-only mode and typed timer times."))
+            let waiting = NotchMessage(icon: Agent.claude.icon, title: "Claude needs you", detail: "sidy", alert: true,
+                                       tint: Theme.attention,
+                                       session: AgentSession(id: "b", agent: .claude, project: "sidy", state: .waiting, since: Date(),
+                                                             message: "Claude needs your permission to use Bash"))
             let states: [(String, NotchView.Phase, NotchView.Tab, NotchMessage?, CGFloat)] = [
                 ("closed", .closed, .music, nil, notch.height + 24),
-                ("peek", .peek, .music, finished, notch.height + 70),
-                ("music", .open, .music, nil, open),
+                ("peek", .peek, .music, finished, notch.height + 90),
+                ("peek-waiting", .peek, .music, waiting, notch.height + 90),
+                ("music", .open, .music, nil, tall),
                 ("modules", .open, .modules, nil, open),
                 ("timer", .open, .clocks, nil, tall),
                 ("ai", .open, .ai, nil, tall),
@@ -319,6 +340,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     try? png.write(to: URL(fileURLWithPath: "\(path)-\(name).png"))
                 }
             }
+            prefs.notchFeatures = features
+            agents.clear()
             NSApp.terminate(nil)
         }
     }

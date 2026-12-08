@@ -306,6 +306,10 @@ struct DotArt {
     static let size = 96
     /// Row-major RGB, top-left first.
     let pixels: [SIMD3<Double>]
+    /// The art's most vivid color, then a second of a clearly different hue when the art has one,
+    /// brightened to read on black. Empty for gray or near-black art.
+    let palette: [SIMD3<Double>]
+    var tint: SIMD3<Double>? { palette.first }
 
     init?(data: Data) {
         guard let image = NSImage(data: data)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
@@ -326,6 +330,42 @@ struct DotArt {
         pixels = stride(from: 0, to: bytes.count, by: 4).map {
             SIMD3(Double(bytes[$0]), Double(bytes[$0 + 1]), Double(bytes[$0 + 2])) / 255
         }
+        palette = Self.palette(pixels)
+    }
+
+    /// Sorts the vivid pixels into twelve hue bins, weighted toward saturated, bright ones, and returns the average
+    /// color of the heaviest bin, then of the heaviest bin at least 60° of hue away from it, if it carries enough weight.
+    static func palette(_ pixels: [SIMD3<Double>]) -> [SIMD3<Double>] {
+        let bins = 12
+        var sums = [SIMD3<Double>](repeating: SIMD3(), count: bins)
+        var weights = [Double](repeating: 0, count: bins)
+        for pixel in pixels {
+            let high = pixel.max(), low = pixel.min()
+            guard high > 0, high > low else { continue }
+            let saturation = (high - low) / high
+            let w = saturation * saturation * high
+            let bin = Int(hue(pixel, high: high, low: low) / 360 * Double(bins)) % bins
+            sums[bin] += pixel * w
+            weights[bin] += w
+        }
+        guard !pixels.isEmpty, weights.reduce(0, +) / Double(pixels.count) > 0.02,
+              let first = weights.indices.max(by: { weights[$0] < weights[$1] }) else { return [] }
+        // Two bins apart is at least 60° of hue, so the pair reads as two colors rather than shades of one.
+        let apart = weights.indices.filter { min(abs($0 - first), bins - abs($0 - first)) >= 2 }
+        let second = apart.max(by: { weights[$0] < weights[$1] }).flatMap { weights[$0] >= weights[first] * 0.15 ? $0 : nil }
+        return [first, second].compactMap { $0 }.map { bin in
+            let color = sums[bin] / weights[bin]
+            // Full brightness, then a little toward white so dark hues still read on the black notch.
+            return color / max(color.max(), 0.001) * 0.85 + SIMD3(repeating: 0.15)
+        }
+    }
+
+    private static func hue(_ c: SIMD3<Double>, high: Double, low: Double) -> Double {
+        let delta = high - low
+        let h: Double = high == c.x ? (c.y - c.z) / delta
+            : high == c.y ? 2 + (c.z - c.x) / delta
+            : 4 + (c.x - c.y) / delta
+        return (h * 60 + 360).truncatingRemainder(dividingBy: 360)
     }
 
     /// The art averaged down to `grid`×`grid` cells.

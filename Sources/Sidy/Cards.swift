@@ -231,7 +231,7 @@ struct MediaControls: View {
     @Environment(NowPlaying.self) private var media
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.animation(minimumInterval: 1, paused: !media.isPlaying)) { context in
             HStack(spacing: 0) {
                 Text(media.duration == nil ? "" : Format.clock(media.position(at: context.date)))
                     .frame(width: 30, alignment: .leading)
@@ -270,14 +270,16 @@ struct MediaControls: View {
 
 /// Dotted progress bar; click or drag anywhere on it to seek.
 struct SeekBar: View {
+    var tint: Color?
     @Environment(NowPlaying.self) private var media
     @State private var scrub: Double?
 
     var body: some View {
         GeometryReader { proxy in
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            // Ticks only while playing: a paused track's position doesn't move.
+            TimelineView(.animation(minimumInterval: 1, paused: !media.isPlaying)) { context in
                 let progress = media.duration.map { media.position(at: context.date) / $0 } ?? 0
-                DotMeter(fraction: scrub ?? progress, count: 30, alert: scrub != nil)
+                DotMeter(fraction: scrub ?? progress, count: 30, alert: scrub != nil, tint: tint)
                     .frame(height: 6)
                     .frame(maxHeight: .infinity)
             }

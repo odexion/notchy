@@ -228,9 +228,20 @@ final class Agents {
     func session(_ id: String) -> AgentSession? { sessions.first { $0.id == id } }
 
     /// Brings the session's terminal to the front.
+    /// Opening the running app through Launch Services works like clicking its Dock icon: it comes forward even
+    /// though Sidy is never the active app, and hidden or minimized windows come back. Plain activation is the fallback.
     func focus(_ session: AgentSession) {
-        guard let app = session.app, let running = NSRunningApplication.runningApplications(withBundleIdentifier: app).first else { return }
-        running.activate()
+        guard let app = session.app, let running = NSRunningApplication.runningApplications(withBundleIdentifier: app).first
+        else { return }
+        guard let url = running.bundleURL else {
+            running.activate()
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+            if error != nil { DispatchQueue.main.async { running.activate() } }
+        }
     }
 
     /// Keeps finished replies until they're removed, but drops sessions stuck "working" or "waiting" for hours,
