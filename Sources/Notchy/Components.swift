@@ -135,6 +135,8 @@ struct DotRing: View, Animatable {
     var ticks = 48
     var tickLength: CGFloat = 6
     var innerDots = true
+    /// A hand from the middle to the end of the lit ticks, in this color.
+    var hand: Color?
 
     var animatableData: Double {
         get { fraction }
@@ -160,6 +162,16 @@ struct DotRing: View, Animatable {
                     context.fill(dot(CGPoint(x: center.x + direction.x * inner, y: center.y + direction.y * inner), 0.7),
                                  with: .color(Theme.dim))
                 }
+            }
+            if let hand {
+                let angle = min(max(fraction, 0), 1) * 2 * .pi - .pi / 2
+                let reach = outer - tickLength - 4
+                var line = Path()
+                line.move(to: center)
+                line.addLine(to: CGPoint(x: center.x + cos(angle) * reach, y: center.y + sin(angle) * reach))
+                context.stroke(line, with: .color(hand), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                context.fill(dot(center, 2.6), with: .color(hand))
+                context.fill(dot(center, 1), with: .color(.black))
             }
         }
     }

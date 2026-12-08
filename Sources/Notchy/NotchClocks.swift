@@ -41,17 +41,14 @@ struct NotchClocksPage: View {
         }
     }
 
-    /// Full while it waits to start, then emptying as the time runs down.
+    /// A kitchen timer's face: the time out of an hour, with a hand on it. Scrolling winds the hand round, and it
+    /// sweeps back to the top as the timer runs down. An hour or more fills the face.
     private var ring: some View {
-        let fraction = clocks.timerActive ? clocks.timeLeft / max(clocks.duration, 1) : 1
-        return ZStack {
-            DotRing(fraction: fraction, ticks: 36, tickLength: 4, innerDots: false)
-            Image(systemName: clocks.timerRunning ? "hourglass" : "timer")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(clocks.timerRunning ? Theme.accent : Theme.muted)
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .frame(width: 54, height: 54)
+        let seconds = clocks.timerActive ? clocks.timeLeft : clocks.duration
+        return DotRing(fraction: min(seconds / 3600, 1), ticks: 36, tickLength: 4, innerDots: false,
+                       hand: clocks.timerRunning ? Theme.accent : Theme.ink)
+            .frame(width: 54, height: 54)
+            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: clocks.duration)
     }
 
     private var status: String {
