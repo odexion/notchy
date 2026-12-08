@@ -324,7 +324,7 @@ struct DotArt {
     }
 
     /// Sorts the vivid pixels into twelve hue bins, weighted toward saturated, bright ones, and returns the average
-    /// color of the heaviest bin, then of the heaviest bin at least 60° of hue away from it, if it carries enough weight.
+    /// color of the heaviest bin, then of the heaviest bin at least 60° of hue away from it, if it carries even a little weight.
     static func palette(_ pixels: [SIMD3<Double>]) -> [SIMD3<Double>] {
         let bins = 12
         var sums = [SIMD3<Double>](repeating: SIMD3(), count: bins)
@@ -342,7 +342,7 @@ struct DotArt {
               let first = weights.indices.max(by: { weights[$0] < weights[$1] }) else { return [] }
         // Two bins apart is at least 60° of hue, so the pair reads as two colors rather than shades of one.
         let apart = weights.indices.filter { min(abs($0 - first), bins - abs($0 - first)) >= 2 }
-        let second = apart.max(by: { weights[$0] < weights[$1] }).flatMap { weights[$0] >= weights[first] * 0.15 ? $0 : nil }
+        let second = apart.max(by: { weights[$0] < weights[$1] }).flatMap { weights[$0] >= weights[first] * 0.06 ? $0 : nil }
         return [first, second].compactMap { $0 }.map { bin in
             let color = sums[bin] / weights[bin]
             // Full brightness, then a little toward white so dark hues still read on the black notch.

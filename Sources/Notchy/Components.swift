@@ -172,10 +172,17 @@ extension NowPlaying {
     /// The album art's color, or the accent when the art has none to give.
     var tint: Color { palette[0] }
 
-    /// One or two colors from the album art, or the accent when the art has none to give.
+    /// Two colors for the waveform's gradient: the art's main color and a contrasting one when it has both, else
+    /// its one color running into a neighboring hue, so even single-color art gets a gradient. The accent stands in
+    /// for art with no color at all.
     var palette: [Color] {
-        let colors = (artwork?.palette ?? []).map { Color(red: $0.x, green: $0.y, blue: $0.z) }
-        return colors.isEmpty ? [Theme.accent] : colors
+        let colors = artwork?.palette ?? []
+        if colors.count > 1 { return colors.map { Color(red: $0.x, green: $0.y, blue: $0.z) } }
+        let main = colors.first.map { NSColor(red: $0.x, green: $0.y, blue: $0.z, alpha: 1) } ?? NSColor(Theme.accent)
+        guard let rgb = main.usingColorSpace(.deviceRGB) else { return [Color(main)] }
+        let shifted = NSColor(hue: (rgb.hueComponent + 0.11).truncatingRemainder(dividingBy: 1),
+                              saturation: rgb.saturationComponent * 0.9, brightness: min(1, rgb.brightnessComponent * 1.05), alpha: 1)
+        return [Color(rgb), Color(shifted)]
     }
 }
 
