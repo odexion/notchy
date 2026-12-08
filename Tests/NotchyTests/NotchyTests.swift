@@ -166,6 +166,17 @@ import Testing
         #expect(media.title == "Song")
     }
 
+    /// Players the notch doesn't know, like a web-app wrapper, still change songs at once when they name an album.
+    @Test func showsTracksWithAnAlbumAtOnce() {
+        let media = NowPlaying()
+        media.receive(spotify, artwork: nil)
+        var song = browser
+        song["album"] = "Teenage Dream"
+        song["bundle"] = "com.example.player"
+        media.receive(song, artwork: nil)
+        #expect(media.title == "Video")
+    }
+
     @Test func ignoresGIFsAndPausedPreviews() {
         let media = NowPlaying()
         var gif = browser

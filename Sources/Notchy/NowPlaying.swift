@@ -130,13 +130,14 @@ final class NowPlaying {
 
     /// Browsers and other apps report any video playing with sound, such as a preview under the pointer or a GIF.
     /// A new track from anything but a music app only shows once it has played a few seconds,
-    /// and clips as short as a GIF never do.
+    /// and clips as short as a GIF never do. A track with an album is music wherever it plays, so it shows at once:
+    /// previews and GIFs never carry one.
     static let settle: TimeInterval = 3
     static let shortestClip: TimeInterval = 30
 
     func receive(_ info: [String: Any], artwork: DotArt?) {
         var artwork = artwork
-        if let key = Self.key(info), key != trackKey, Self.apps[info["bundle"] as? String ?? ""] == nil {
+        if let key = Self.key(info), key != trackKey, !Self.isMusic(info) {
             let duration = info["duration"] as? Double ?? 0
             guard info["playing"] as? Bool == true, duration == 0 || duration >= Self.shortestClip else { held = nil; return }
             guard let since = held?.key == key ? held?.since : nil else {
@@ -241,6 +242,11 @@ final class NowPlaying {
         duration = (info["duration"] as? Double).flatMap { $0 > 0 ? $0 : nil }
         elapsed = info["elapsed"] as? Double ?? 0
         elapsedAt = (info["timestamp"] as? Double).map { Date(timeIntervalSince1970: $0) } ?? Date()
+    }
+
+    /// From a music app, or anything that names the track's album.
+    private static func isMusic(_ info: [String: Any]) -> Bool {
+        apps[info["bundle"] as? String ?? ""] != nil || !(info["album"] as? String ?? "").isEmpty
     }
 
     /// Matches `trackKey`, for a report not applied yet.
