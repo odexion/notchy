@@ -32,7 +32,8 @@ struct NotchAlerts: ViewModifier {
             }
             .onChange(of: system.thermal) { old, new in
                 guard prefs.has(.heat), new.rawValue >= 2, old.rawValue < 2 else { return }
-                show(NotchMessage(icon: .symbol("thermometer.high"), title: "Running hot", detail: new.name, alert: true))
+                let detail = new == .critical ? "Very hot · close something heavy" : "Slowing down to cool off"
+                show(NotchMessage(icon: .symbol("thermometer.high"), title: "Running hot", detail: detail, alert: true, device: true))
             }
     }
 
@@ -48,7 +49,8 @@ struct NotchAlerts: ViewModifier {
         guard prefs.has(.limits), old.count == new.count else { return }
         for (index, (before, after)) in zip(old, new).enumerated() where [0.8, 0.9].contains(where: { before < $0 && after >= $0 }) {
             let label = state.windows.indices.contains(index) ? state.windows[index].label : ""
-            return show(NotchMessage(icon: icon, title: "\(name) \(label) limit", detail: Format.percent(1 - after) + "% left", alert: true, tab: .ai))
+            return show(NotchMessage(icon: icon, title: "\(name) \(label) limit", detail: Format.percent(1 - after) + "% left",
+                                     alert: true, tab: .ai, device: true, meter: 1 - after))
         }
     }
 }

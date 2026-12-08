@@ -23,6 +23,8 @@ struct NotchMessage {
     var device = false
     /// A button on a device card, like Eject for a drive.
     var button: (title: String, action: () -> Void)?
+    /// A dot meter on a device card, like how much of an AI limit is left.
+    var meter: Double?
 
     var isBattery: Bool { if case .battery = icon { true } else { false } }
 }
@@ -762,6 +764,10 @@ struct DeviceAlert: View {
             }
             .lineLimit(1)
             Spacer(minLength: 8)
+            if let meter = message.meter {
+                DotMeter(fraction: meter, count: 10, tint: message.alert ? Theme.accent : Theme.ink)
+                    .frame(width: 64, height: 6)
+            }
             if let button = message.button {
                 Button {
                     button.action()
