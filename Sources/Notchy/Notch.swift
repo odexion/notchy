@@ -381,8 +381,8 @@ struct NotchView: View {
                 // Icons in one capsule, since words wouldn't fit beside the camera; a lit pill slides to the open tab.
                 HStack(spacing: 0) {
                     tabButton("music.note", "Music", .music)
-                    if prefs.has(.clocks) { tabButton("timer", "Timer & alarm", .clocks) }
-                    if prefs.has(.usageTab) { tabButton("AI", .ai) { DotHex().frame(width: 11, height: 11) } }
+                    if prefs.has(.clocks) { tabButton("alarm", "Timer & alarm", .clocks) }
+                    if prefs.has(.usageTab) { tabButton("sparkle", "AI", .ai) }
                 }
                 .padding(2)
                 .background(Capsule().fill(.white.opacity(0.07)))
