@@ -69,7 +69,7 @@ struct EditableClock: View {
                 // Editing can also end from outside, e.g. clicking another app; keep what was typed.
                 .onDisappear { if !done { _ = commit(draft) } }
         } else {
-            DotClock(text: text, size: size)
+            ClockText(text: text, size: size)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     guard editable else { return }
@@ -98,27 +98,13 @@ struct EditableClock: View {
     }
 }
 
-/// A time in the display font. Doto's own colon is cluttered, so it is drawn as two plain dots.
-struct DotClock: View {
+/// A time in the display font.
+struct ClockText: View {
     let text: String
     var size: CGFloat = 30
 
     var body: some View {
-        let parts = text.split(separator: ":", omittingEmptySubsequences: false)
-        HStack(spacing: size * 0.08) {
-            ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
-                if index > 0 {
-                    VStack(spacing: size * 0.2) {
-                        ForEach(0..<2, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 1).fill(Theme.ink).frame(width: size * 0.1, height: size * 0.1)
-                        }
-                    }
-                }
-                Text(part).font(Theme.display(size)).foregroundStyle(Theme.ink)
-            }
-        }
-        .lineLimit(1)
-        .fixedSize()
+        Text(text).font(Theme.display(size)).foregroundStyle(Theme.ink).lineLimit(1).fixedSize()
     }
 }
 

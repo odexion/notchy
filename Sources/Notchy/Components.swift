@@ -88,7 +88,10 @@ enum Theme {
     /// Claude's own clay orange, for its mark.
     static let claude = Color(red: 0.85, green: 0.47, blue: 0.34)
 
-    static func display(_ size: CGFloat) -> Font { .custom("Doto", size: size).weight(.black) }
+    /// Big numbers, like the timer and limits: light and rounded at size, with digits that don't jiggle as they count.
+    static func display(_ size: CGFloat) -> Font {
+        .system(size: size, weight: size >= 24 ? .light : .regular, design: .rounded).monospacedDigit()
+    }
     static let label = Font.system(size: 8.5, weight: .medium, design: .monospaced)
     static let body = Font.system(size: 11, weight: .regular, design: .monospaced)
 }

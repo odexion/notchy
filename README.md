@@ -113,5 +113,4 @@ Notchy has no menu bar icon or Dock icon. Open it again while it runs to get to 
 
 ## Credits
 
-- [Doto](https://github.com/oliverlalan/Doto), the dot-matrix typeface (SIL Open Font License, see `Resources/Doto-OFL.txt`).
 - Claude and OpenAI marks from [Simple Icons](https://simpleicons.org). They are trademarks of their respective owners.

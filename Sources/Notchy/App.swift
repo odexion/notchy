@@ -36,7 +36,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        registerFont()
         NSApp.mainMenu = Self.mainMenu()
 
         let args = CommandLine.arguments
@@ -122,11 +121,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(item)
         }
         return menu
-    }
-
-    private func registerFont() {
-        guard let url = Resource.url("Doto", "ttf") else { return }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
     }
 
     /// Dev helper: draws Settings' home and each page in an offscreen window to `<path>-settings-<page>.png`, and exits.

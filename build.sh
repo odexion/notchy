@@ -20,7 +20,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN/Notchy" "$APP/Contents/MacOS/Notchy"
 cp "$BIN/libMediaBridge.dylib" "$APP/Contents/Frameworks/"
-cp Resources/Doto.ttf Resources/Doto-OFL.txt Resources/*.svg Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp Resources/*.svg Resources/AppIcon.icns "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
