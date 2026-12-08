@@ -7,6 +7,7 @@
 <p align="center">A light, dot-matrix Dynamic Island for the MacBook notch.</p>
 
 <p align="center">
+  <a href="https://github.com/odexion/notchy/releases/latest"><img src="https://img.shields.io/github/v/release/odexion/notchy?label=release&color=ff4f29" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-lightgrey?logo=apple" alt="macOS 14 or later">
   <img src="https://img.shields.io/badge/Apple%20silicon-arm64-lightgrey" alt="Apple silicon">
 </p>
@@ -15,7 +16,28 @@
   <img src="docs/notch-music.png" width="560" alt="The open notch on its music tab, with dotted album art, a waveform, the seek bar and controls">
 </p>
 
-Notchy grows out of the camera notch. It holds your music, a timer and alarm, and your Claude Code and Codex sessions. Cards drop down from it when something happens. It started as the notch half of [Sidy](../sidy), split off so it could stay small. It has no gauges and samples nothing on a timer.
+Notchy grows out of the camera notch. It holds your music, a timer and alarm, and your Claude Code and Codex sessions. Cards drop down from it when something happens. It started as the notch half of [Sidy](https://github.com/odexion/sidy), split off so it could stay small. It has no gauges and samples nothing on a timer.
+
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/odexion/notchy/main/scripts/install.sh | sh
+```
+
+Requires an Apple silicon Mac running macOS 14 or later. The installer puts Notchy in `/Applications`, or in `~/Applications` if `/Applications` isn't writable, and opens it. Running it again updates Notchy: a running copy is quit, replaced and relaunched. Options go in environment variables. For example, `NOTCHY_VERSION=v0.1.0` installs a specific release and `NOTCHY_NO_LAUNCH=1` skips opening it. Run the script with `--help` to see them all.
+
+<details>
+<summary>Manual install</summary>
+
+1. Download `Notchy-<version>-arm64.zip` from [Releases](https://github.com/odexion/notchy/releases) and unzip it.
+2. Move `Notchy.app` to `/Applications`.
+3. Notchy is not notarized, so macOS blocks it the first time you open it. Remove the quarantine flag:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Notchy.app
+   ```
+   Or open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+</details>
 
 ## What it does
 
@@ -70,6 +92,7 @@ Requires an Apple silicon Mac running macOS 14 or later.
 swift test            # run the tests
 ./build.sh            # build/Notchy.app
 ./build.sh --install  # replace the installed copy and launch it
+scripts/release.sh <version> <notes.md>  # tag, package and publish a release
 swift scripts/make-icon.swift  # regenerate the app icon
 ```
 
