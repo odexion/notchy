@@ -64,11 +64,11 @@ Requires an Apple silicon Mac running macOS 14 or later. The installer puts Notc
 - **Gestures:** use two fingers on the notch. Swipe down to open, up to close or to dismiss a card, and sideways to change tracks. Scroll on the music tab for the volume.
 - **Haptics:** a light tap on the trackpad for swipes, each step of the timer dial, a card arriving and a timer going off. Clicks get none, since the trackpad already clicks.
 
-Every part has its own switch in Settings. Open Settings from the `•••` in the open notch or from the menu bar icon. On displays without a notch, Notchy hangs from the middle of the menu bar.
+Every part has its own switch in Settings. Open Settings from the `•••` in the open notch, or by opening Notchy again (from Spotlight, Launchpad or Finder) while it runs. Notchy has no menu bar icon and no Dock icon: everything lives in the notch and Settings. On displays without a notch, Notchy hangs from the middle of the menu bar.
 
 ## Updating
 
-Notchy checks for new releases at launch and every 6 hours. When one is out, an orange dot appears on the menu bar icon. Choose **Restart to Update** from its menu, and Notchy downloads the release, replaces itself and relaunches. **Check for Updates…** checks right away. Releases are signed, and Notchy refuses any download whose signature doesn't match the key built into the app. Running the install command again also updates it.
+Notchy checks for new releases at launch and every 6 hours. When one is out, a card drops down from the notch with a **Restart** button, and an orange dot stays on the `•••` until you update. Restart, or **Restart to update** in Settings → General, and Notchy downloads the release, replaces itself and relaunches. **Check** in the same place checks right away. Releases are signed, and Notchy refuses any download whose signature doesn't match the key built into the app. Running the install command again also updates it.
 
 ## Staying light
 
@@ -105,7 +105,7 @@ swift scripts/make-icon.swift  # regenerate the app icon
 
 Releases are signed with the private key at `~/.config/notchy/update-signing-key` (or `$NOTCHY_SIGNING_KEY`), made with `swift scripts/sign-update.swift keygen`. Keep a copy somewhere safe: without it, installed copies can't take another update.
 
-Notchy runs from the menu bar and has no Dock icon.
+Notchy has no menu bar icon or Dock icon. Open it again while it runs to get to Settings.
 
 ## Credits
 

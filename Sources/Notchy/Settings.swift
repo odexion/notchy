@@ -8,6 +8,8 @@ struct SettingsView: View {
     private static let rowHeight: CGFloat = 34
 
     @Environment(Preferences.self) private var prefs
+    @Environment(Updater.self) private var updater
+    @Environment(AIUsage.self) private var usage
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var hookError: String?
 
@@ -194,7 +196,52 @@ struct SettingsView: View {
     }
 
     private var general: some View {
-        group {
+        VStack(alignment: .leading, spacing: 22) {
+            section("Updates", trailing: "version \(updater.current)") {
+                row(updateTitle, updateDetail) { updateControl }
+            }
+            section("AI limits") {
+                row("Refresh now", "Claude and Codex limits refresh on their own every 5 minutes while the AI tab or the limit warnings are on") {
+                    pillButton("Refresh", action: usage.refresh)
+                }
+            }
+            section("Notchy") { generalRows }
+        }
+    }
+
+    private var updateTitle: String {
+        switch updater.state {
+        case .idle: "Check for updates"
+        case .available(let version): "Notchy \(version) is ready"
+        case .installing: "Downloading the update…"
+        }
+    }
+
+    private var updateDetail: String {
+        switch updater.state {
+        case .idle: updater.note ?? "Notchy checks at launch and every 6 hours, and shows a card in the notch when there's a new version"
+        case .available: "Notchy restarts to finish updating. Everything you've set stays as it is"
+        case .installing: "Notchy restarts on its own once it's done"
+        }
+    }
+
+    @ViewBuilder private var updateControl: some View {
+        switch updater.state {
+        case .idle:
+            if updater.checking {
+                Text("CHECKING…").font(Theme.label).foregroundStyle(Theme.muted)
+            } else {
+                pillButton("Check") { updater.check(manual: true) }
+            }
+        case .available:
+            pillButton("Restart to update", tint: Theme.accent, action: updater.install)
+        case .installing:
+            DotSpinner().frame(width: 14, height: 14)
+        }
+    }
+
+    private var generalRows: some View {
+        VStack(spacing: 0) {
             row("Launch at login", "Opens Notchy when you log in to your Mac") {
                 Toggle("", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
@@ -203,7 +250,7 @@ struct SettingsView: View {
                     }
             }
             divider
-            row("Quit Notchy", "Closes the notch and the menu bar icon until you open Notchy again") {
+            row("Quit Notchy", "Closes the notch until you open Notchy again. Opening it while it runs shows Settings") {
                 pillButton("Quit") { NSApp.terminate(nil) }
             }
         }
@@ -250,13 +297,13 @@ struct SettingsView: View {
         if hookError != nil { prefs.toggle(feature) }
     }
 
-    private func pillButton(_ title: String, action: @escaping () -> Void) -> some View {
+    private func pillButton(_ title: String, tint: Color = Theme.ink, action: @escaping () -> Void) -> some View {
         Text(title.uppercased())
             .font(Theme.label)
             .foregroundStyle(.black)
             .padding(.horizontal, 10)
             .frame(height: 20)
-            .background(Capsule().fill(Theme.ink))
+            .background(Capsule().fill(tint))
             .contentShape(Capsule())
             .onTapGesture(perform: action)
     }

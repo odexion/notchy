@@ -31,12 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var notch = NotchController(prefs: prefs) { [unowned self] size, events in
         AnyView(NotchView(notch: size, events: events, openSettings: { [weak self] in self?.openSettings() })
             .environment(prefs).environment(media).environment(clocks).environment(power).environment(usage)
-            .environment(agents).environment(devices))
+            .environment(agents).environment(devices).environment(updater))
     }
-    private var statusItem: NSStatusItem!
-    private let updateItem = NSMenuItem(title: "", action: #selector(installUpdate), keyEquivalent: "")
-    private let updateSeparator = NSMenuItem.separator()
-    private let updateDot = NSView()
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -77,58 +73,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.notch.update()
         }
 
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = .menuBarIcon
-        if let button = statusItem.button {
-            // An orange badge on the icon while an update is waiting.
-            updateDot.wantsLayer = true
-            updateDot.layer?.backgroundColor = NSColor(Theme.accent).cgColor
-            updateDot.layer?.cornerRadius = 3
-            updateDot.frame = NSRect(x: button.bounds.maxX - 9, y: button.isFlipped ? 3 : button.bounds.maxY - 9, width: 6, height: 6)
-            updateDot.autoresizingMask = [.minXMargin, button.isFlipped ? .maxYMargin : .minYMargin]
-            updateDot.isHidden = true
-            button.addSubview(updateDot)
-        }
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        updateItem.target = self
-        menu.addItem(updateItem)
-        menu.addItem(updateSeparator)
-        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Refresh AI Usage", action: #selector(refreshUsage), keyEquivalent: "r").target = self
-        menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Notchy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        statusItem.menu = menu
-
-        updater.onChange = { [weak self] in self?.showUpdateState() }
-        showUpdateState()
+        // No menu bar icon: Settings opens from the notch's •••, or by opening Notchy again while it runs.
         updater.start()
     }
 
-    private func showUpdateState() {
-        switch updater.state {
-        case .idle:
-            updateItem.isHidden = true
-        case .available(let version):
-            updateItem.isHidden = false
-            updateItem.isEnabled = true
-            updateItem.title = "Restart to Update to \(version)"
-        case .installing:
-            updateItem.isHidden = false
-            updateItem.isEnabled = false
-            updateItem.title = "Downloading Update…"
-        }
-        updateSeparator.isHidden = updateItem.isHidden
-        updateDot.isHidden = updateItem.isHidden
+    /// Opening Notchy again (from Finder, Spotlight or Launchpad) while it runs shows Settings, since there's no
+    /// menu bar icon or window to come back to. A turned-off notch can be turned back on from there.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openSettings()
+        return false
     }
 
-    @objc func installUpdate() { updater.install() }
-    @objc func checkForUpdates() { updater.check(manual: true) }
-
-    @objc func refreshUsage() { usage.refresh() }
-
     @objc func openSettings() {
+        // A waiting update is the likely reason to open Settings, so it opens where the button is.
+        if updater.state != .idle { prefs.settingsPage = .general }
         let window = settingsWindow ?? makeSettingsWindow()
         settingsWindow = window
         NSApp.activate(ignoringOtherApps: true)
@@ -145,12 +103,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(white: 0.055, alpha: 1)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SettingsView().environment(prefs))
+        window.contentView = NSHostingView(rootView: SettingsView().environment(prefs).environment(updater).environment(usage))
         window.center()
         return window
     }
 
-    /// Never shown, since Notchy lives in the menu bar, but it gives the Settings window ⌘Q and ⌘W.
+    /// Never shown, since Notchy has no Dock icon, but it gives the Settings window ⌘Q and ⌘W.
     private static func mainMenu() -> NSMenu {
         let app = NSMenu()
         app.addItem(withTitle: "Quit Notchy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -224,7 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let view = NotchView(notch: notch, phase: phase, tab: tab, message: message)
                     .frame(width: window.width, height: height, alignment: .top)
                     .environment(prefs).environment(media).environment(clocks).environment(power).environment(usage)
-                    .environment(agents).environment(devices)
+                    .environment(agents).environment(devices).environment(updater)
                     .background(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.13)], startPoint: .top, endPoint: .bottom))
                 let renderer = ImageRenderer(content: view)
                 renderer.scale = 2
@@ -253,22 +211,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         return image.tiffRepresentation ?? Data()
     }
-}
-
-extension NSImage {
-    /// A screen's top edge with the island hanging from it: a rounded outline and a filled pill at its center.
-    static let menuBarIcon: NSImage = {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            NSColor.black.setStroke()
-            let screen = NSBezierPath(roundedRect: NSRect(x: 2, y: 3.5, width: 14, height: 11), xRadius: 2.5, yRadius: 2.5)
-            screen.lineWidth = 1.5
-            screen.stroke()
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: NSRect(x: 5.5, y: 10, width: 7, height: 3), xRadius: 1.5, yRadius: 1.5).fill()
-            return true
-        }
-        image.isTemplate = true
-        image.accessibilityDescription = "Notchy"
-        return image
-    }()
 }

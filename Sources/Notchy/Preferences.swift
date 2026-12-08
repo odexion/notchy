@@ -138,7 +138,7 @@ enum NotchFeature: String, CaseIterable {
 final class Preferences {
     private let defaults = UserDefaults.standard
 
-    /// Off leaves Notchy in the menu bar only.
+    /// Off hides the notch; opening Notchy again shows Settings, where it can be turned back on.
     var notch: Bool { didSet { defaults.set(notch, forKey: "notch"); onLayoutChange?() } }
     var notchDisplay: NotchDisplay { didSet { defaults.set(notchDisplay.rawValue, forKey: "notch.display"); onLayoutChange?() } }
     var notchFeatures: Set<NotchFeature> {

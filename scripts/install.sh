@@ -428,12 +428,12 @@ install_app() {
   spin_ok "installed to $C_BOLD$app$C_RESET"
 
   if [ -z "${NOTCHY_NO_LAUNCH:-}" ]; then
-    open "$app" && ok "Notchy is running $C_DIM$G_DOT look for it in the notch and the menu bar$C_RESET"
+    open "$app" && ok "Notchy is running $C_DIM$G_DOT look for it in the notch$C_RESET"
   elif [ "$was_running" = 1 ]; then
     say "  ${C_DIM}Notchy was quit for the update. Start it again with:${C_RESET} open -a Notchy"
   fi
   say ""
-  say "  ${C_DIM}Open Settings from the dots in the open notch, or from the menu bar icon.${C_RESET}"
+  say "  ${C_DIM}Open Settings from the dots in the open notch, or open Notchy again while it runs.${C_RESET}"
   say ""
 }
 

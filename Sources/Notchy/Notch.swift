@@ -79,6 +79,7 @@ struct NotchView: View {
     @Environment(AIUsage.self) private var usage
     @Environment(Agents.self) private var agents
     @Environment(DeviceEvents.self) private var devices
+    @Environment(Updater.self) private var updater
     @State private var phase: Phase
     @State private var tab: Tab
     @State private var message: NotchMessage?
@@ -143,6 +144,12 @@ struct NotchView: View {
         }
         .onChange(of: devices.latest?.id) { _, _ in
             if let event = devices.latest { show(event) }
+        }
+        // A new version drops down once, with a button to restart into it; the dot on ••• stays until then.
+        .onChange(of: updater.state) { _, state in
+            guard case .available(let version) = state else { return }
+            peek(NotchMessage(icon: .symbol("arrow.down.circle.fill"), title: "Notchy \(version) is ready",
+                              detail: "Restart to update", device: true, button: ("Restart", updater.install)), for: 8)
         }
         // Stopping a ringing timer or alarm leaves hovering on its tab for a while.
         .onChange(of: ringing) { _, ringing in
@@ -399,7 +406,7 @@ struct NotchView: View {
                     sessionsSummary
                 }
             }
-            NotchSettingsDots {
+            NotchSettingsDots(badge: updater.state != .idle) {
                 phase = .closed
                 openSettings()
             }
@@ -980,6 +987,8 @@ enum Haptic {
 
 /// "•••" that opens Notchy's settings.
 private struct NotchSettingsDots: View {
+    /// An update is waiting; Settings → General has the button.
+    var badge = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -990,10 +999,13 @@ private struct NotchSettingsDots: View {
             }
         }
         .frame(width: 20, height: 16)
+        .overlay(alignment: .topTrailing) {
+            if badge { Circle().fill(Theme.accent).frame(width: 5, height: 5).offset(x: 1, y: 1) }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(perform: action)
-        .help("Notch settings")
+        .help(badge ? "Settings · an update is ready" : "Settings")
         .padding(.leading, 4)
     }
 }

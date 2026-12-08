@@ -1,7 +1,10 @@
 import AppKit
 import CryptoKit
+import Observation
 
-/// Checks GitHub for a newer release and installs it in place of the running app.
+/// Checks GitHub for a newer release and installs it in place of the running app. Settings and the notch show
+/// what it found; nothing here opens a window of its own except when an install fails.
+@Observable
 final class Updater {
     enum State: Equatable {
         case idle
@@ -14,13 +17,15 @@ final class Updater {
     /// so a tampered release or download can't replace the app.
     static let publicKey = "xi4rRJji9WIk2JJL+nViylU3UImnLv7xm1udsD3FF48="
 
-    private(set) var state = State.idle { didSet { if state != oldValue { onChange?() } } }
-    var onChange: (() -> Void)?
+    private(set) var state = State.idle
+    /// The answer to a check asked for in Settings: up to date, or GitHub couldn't be reached.
+    private(set) var note: String?
+    private(set) var checking = false
 
-    private var release: Release?
-    private var timer: Timer?
+    @ObservationIgnored private var release: Release?
+    @ObservationIgnored private var timer: Timer?
 
-    private var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
+    var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     /// Only a real app bundle can be replaced; `swift run` builds have none.
     private var bundle: URL? { Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main.bundleURL : nil }
 
@@ -30,26 +35,25 @@ final class Updater {
         timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.check() }
     }
 
-    /// `manual` checks come from the menu and always report back, even when there is nothing new.
+    /// `manual` checks come from Settings and always leave a note, even when there is nothing new.
     func check(manual: Bool = false) {
         Task { @MainActor in
-            guard state != .installing else { return }
+            guard state != .installing, !checking else { return }
+            checking = true
+            if manual { note = nil }
+            defer { checking = false }
             guard let release = await Self.fetchLatest() else {
-                if manual { alert("Couldn't check for updates", "GitHub could not be reached. Try again in a moment.") }
+                if manual { note = "Couldn't reach GitHub. Try again in a moment." }
                 return
             }
             let version = release.tag.hasPrefix("v") ? String(release.tag.dropFirst()) : release.tag
             guard Self.isNewer(version, than: current) else {
                 state = .idle
-                if manual { alert("Notchy is up to date", "You have the latest version, \(current).") }
+                if manual { note = "Up to date" }
                 return
             }
             self.release = release
             state = .available(version: version)
-            if manual, alert("Notchy \(version) is available", "You have \(current). Notchy will restart to finish updating.",
-                             buttons: ["Restart to Update", "Later"]) {
-                install()
-            }
         }
     }
 
