@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let clocks = Clocks()
     let agents = Agents()
     lazy var devices = DeviceEvents(prefs: prefs)
+    let updater = Updater()
 
     private lazy var notch = NotchController(prefs: prefs) { [unowned self] size, events in
         AnyView(NotchView(notch: size, events: events, openSettings: { [weak self] in self?.openSettings() })
@@ -34,6 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private var statusItem: NSStatusItem!
     private let notchItem = NSMenuItem(title: "Show Notch", action: #selector(toggleNotch), keyEquivalent: "")
+    private let updateItem = NSMenuItem(title: "", action: #selector(installUpdate), keyEquivalent: "")
+    private let updateSeparator = NSMenuItem.separator()
+    private let updateDot = NSView()
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -76,17 +80,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = .menuBarIcon
+        if let button = statusItem.button {
+            // An orange badge on the icon while an update is waiting.
+            updateDot.wantsLayer = true
+            updateDot.layer?.backgroundColor = NSColor(Theme.accent).cgColor
+            updateDot.layer?.cornerRadius = 3
+            updateDot.frame = NSRect(x: button.bounds.maxX - 9, y: button.isFlipped ? 3 : button.bounds.maxY - 9, width: 6, height: 6)
+            updateDot.autoresizingMask = [.minXMargin, button.isFlipped ? .maxYMargin : .minYMargin]
+            updateDot.isHidden = true
+            button.addSubview(updateDot)
+        }
         let menu = NSMenu()
         menu.autoenablesItems = false
+        updateItem.target = self
+        menu.addItem(updateItem)
+        menu.addItem(updateSeparator)
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         notchItem.target = self
         menu.addItem(notchItem)
         menu.addItem(withTitle: "Refresh AI Usage", action: #selector(refreshUsage), keyEquivalent: "r").target = self
+        menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Notchy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
         statusItem.menu = menu
+
+        updater.onChange = { [weak self] in self?.showUpdateState() }
+        showUpdateState()
+        updater.start()
     }
+
+    private func showUpdateState() {
+        switch updater.state {
+        case .idle:
+            updateItem.isHidden = true
+        case .available(let version):
+            updateItem.isHidden = false
+            updateItem.isEnabled = true
+            updateItem.title = "Restart to Update to \(version)"
+        case .installing:
+            updateItem.isHidden = false
+            updateItem.isEnabled = false
+            updateItem.title = "Downloading Update…"
+        }
+        updateSeparator.isHidden = updateItem.isHidden
+        updateDot.isHidden = updateItem.isHidden
+    }
+
+    @objc func installUpdate() { updater.install() }
+    @objc func checkForUpdates() { updater.check(manual: true) }
 
     @objc func toggleNotch() { prefs.notch.toggle() }
     @objc func refreshUsage() { usage.refresh() }

@@ -66,6 +66,10 @@ Requires an Apple silicon Mac running macOS 14 or later. The installer puts Notc
 
 Every part has its own switch in Settings. Open Settings from the `•••` in the open notch or from the menu bar icon. On displays without a notch, Notchy hangs from the middle of the menu bar.
 
+## Updating
+
+Notchy checks for new releases at launch and every 6 hours. When one is out, an orange dot appears on the menu bar icon. Choose **Restart to Update** from its menu, and Notchy downloads the release, replaces itself and relaunches. **Check for Updates…** checks right away. Releases are signed, and Notchy refuses any download whose signature doesn't match the key built into the app. Running the install command again also updates it.
+
 ## Staying light
 
 Everything is driven by events, not timers:
@@ -74,6 +78,7 @@ Everything is driven by events, not timers:
 - The clock ticks only while a timer runs. With only the alarm set, it wakes once, when the alarm is due.
 - Animations (the waveform, the agent spinner) run only while they're on screen and something is moving.
 - Claude and Codex limits are fetched every 5 minutes only while the AI tab or the limit warnings are on. They pause while the displays sleep.
+- The update check asks GitHub once at launch and then every 6 hours.
 - The one poll left is Caps Lock, twice a second. macOS has no notification for it without Accessibility access. It runs only while its light is switched on and the displays are awake.
 
 Idle, with music loaded and every feature on, it measured 0.0% CPU and a 21 MB memory footprint. The Now Playing helper adds 0.0% CPU and 4 MB. Each agent hook starts Notchy briefly to pass the event on and exits in about 10 ms.
@@ -92,11 +97,13 @@ Requires an Apple silicon Mac running macOS 14 or later.
 swift test            # run the tests
 ./build.sh            # build/Notchy.app
 ./build.sh --install  # replace the installed copy and launch it
-scripts/release.sh <version> <notes.md>  # tag, package and publish a release
+scripts/release.sh <version> <notes.md>  # tag, package, sign and publish a release
 swift scripts/make-icon.swift  # regenerate the app icon
 ```
 
 `.build/debug/Notchy --snapshot docs/notch notch` renders the images above.
+
+Releases are signed with the private key at `~/.config/notchy/update-signing-key` (or `$NOTCHY_SIGNING_KEY`), made with `swift scripts/sign-update.swift keygen`. Keep a copy somewhere safe: without it, installed copies can't take another update.
 
 Notchy runs from the menu bar and has no Dock icon.
 

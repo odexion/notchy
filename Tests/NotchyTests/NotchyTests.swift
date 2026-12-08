@@ -1,8 +1,41 @@
 import AppKit
 import CoreAudio
+import CryptoKit
 import Foundation
 import Testing
 @testable import Notchy
+
+@Suite struct UpdaterTests {
+    @Test func comparesVersions() {
+        #expect(Updater.isNewer("1.7.2", than: "1.7.1"))
+        #expect(Updater.isNewer("1.10.0", than: "1.9.9"))
+        #expect(Updater.isNewer("2", than: "1.99"))
+        #expect(!Updater.isNewer("1.7", than: "1.7.0"))
+        #expect(!Updater.isNewer("1.7.0", than: "1.7.1"))
+    }
+
+    @Test func picksTheSignedZip() {
+        let base = "https://github.com/odexion/notchy/releases/download/v1.8.0/Notchy-1.8.0-arm64.zip"
+        let release = Updater.release(tag: "v1.8.0", links: [base, base + ".sig"])
+        #expect(release?.asset.absoluteString == base)
+        #expect(release?.signature.absoluteString == base + ".sig")
+        #expect(Updater.release(tag: "v1.8.0", links: [base]) == nil)
+    }
+
+    @Test func publicKeyIsValid() throws {
+        let raw = try #require(Data(base64Encoded: Updater.publicKey))
+        _ = try Curve25519.Signing.PublicKey(rawRepresentation: raw)
+    }
+
+    @Test func refusesUnsignedAndTamperedData() {
+        let data = Data("Notchy.zip".utf8)
+        #expect(!Updater.verify(data, signature: Data()))
+        #expect(!Updater.verify(data, signature: Data("not base64!".utf8)))
+        // A valid signature from a different key.
+        let signature = try! Curve25519.Signing.PrivateKey().signature(for: data)
+        #expect(!Updater.verify(data, signature: Data(signature.base64EncodedString().utf8)))
+    }
+}
 
 @Suite struct HookTests {
     let command = "\"/Applications/Notchy.app/Contents/MacOS/Notchy\" --notchy-hook claude"

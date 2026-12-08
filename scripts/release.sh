@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Tags, builds and publishes a release that scripts/install.sh can install.
+# Tags, builds, signs and publishes a release that scripts/install.sh and the app's updater can install.
 #   scripts/release.sh <version> <notes.md>
 # The notes file is the release's description on GitHub. Commits since the last release are listed below
 # when it's missing, to write it from.
@@ -31,5 +31,5 @@ NOTCHY_VERSION=$VERSION ./build.sh --release
 ZIP=build/Notchy-$VERSION-arm64.zip
 
 git push origin main "$TAG"
-gh release create "$TAG" "$ZIP" --title "Notchy $VERSION" --notes-file "$NOTES"
+gh release create "$TAG" "$ZIP" "$ZIP.sig" --title "Notchy $VERSION" --notes-file "$NOTES"
 echo "Released $TAG"

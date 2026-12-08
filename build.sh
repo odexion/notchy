@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds Notchy.app (Apple silicon) into ./build.
 #   --install  replace the installed copy (in /Applications, like the installer) and launch it
-#   --release  also zip it as build/Notchy-<version>-arm64.zip for a GitHub release
+#   --release  also zip it as build/Notchy-<version>-arm64.zip and sign the zip for the updater
 # The version comes from the latest git tag, or from NOTCHY_VERSION (scripts/release.sh sets it).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -52,7 +52,8 @@ for arg in "$@"; do
         ZIP="build/Notchy-$VERSION-arm64.zip"
         rm -f "$ZIP"
         ditto -c -k --keepParent "$APP" "$ZIP"
-        echo "Packaged $ZIP"
+        swift scripts/sign-update.swift sign "$ZIP" > "$ZIP.sig"
+        echo "Packaged and signed $ZIP"
         ;;
     --install)
         # /Applications if it's writable, else ~/Applications.
