@@ -53,7 +53,7 @@ On macOS 26 and later, the pill and its cards are made of **liquid glass** that 
 | Battery | Charge, power source and time remaining |
 | Now Playing | Spotify, Music, or YouTube Music in any browser, with controls and a seek bar |
 | System | Thermal state, uptime and load average |
-| Timer* | Countdown with presets, pause and +1 minute. Click the time to type one |
+| Timer* | Countdown with your recent lengths, pause and +1 minute. Click the time to type one, with a name (`tea 3m`) |
 | Alarm* | Daily alarm with snooze and a countdown to the next ring. Click the time to type one |
 | Notes* | A scratch note, saved as you type |
 
@@ -74,7 +74,7 @@ It starts on; turn it off in **Settings → Notch**, or with **Show Notch** in t
   </tr>
   <tr>
     <td><img src="docs/notch-modules.png" alt="The modules tab with CPU, GPU, memory and other gauges"><br><sub><b>Modules:</b> the sidebar's gauges in a row</sub></td>
-    <td><img src="docs/notch-timer.png" alt="The timer and alarm tab"><br><sub><b>Timer &amp; alarm:</b> presets, typed times and the daily alarm</sub></td>
+    <td><img src="docs/notch-timer.png" alt="The timer and alarm tab"><br><sub><b>Timer &amp; alarm:</b> scroll or type a length and a name, recents, and the daily alarm on one line</sub></td>
   </tr>
   <tr>
     <td><img src="docs/notch-ai.png" alt="The AI tab listing agent sessions with their state and the start of each reply"><br><sub><b>AI:</b> Claude Code and Codex sessions, with their state and reply</sub></td>
@@ -84,7 +84,7 @@ It starts on; turn it off in **Settings → Notch**, or with **Show Notch** in t
 
 It also shows:
 
-- A running timer counting down beside the notch. A ringing timer or alarm drops down with Stop.
+- A running timer counting down beside the notch. A finished timer drops down with +1 min, Repeat and Stop; the alarm with Snooze and Stop.
 - Short alerts for plugging in, unplugging and low battery, for a Claude or Codex limit dropping under 20% and 10%, and for the Mac running hot. Each has its own switch under Activities.
 - Cards like the Dynamic Island's when the sound switches speakers or headphones, a Bluetooth headset, keyboard, mouse, trackpad or controller connects, the Mac goes offline or comes back, a drive is plugged in (with an Eject button) or ejected, or a display connects. A green light beside the notch shows while Caps Lock is on. None of them needs a permission, and each has its own switch under Activities → Devices.
 

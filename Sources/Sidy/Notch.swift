@@ -38,7 +38,7 @@ struct NotchView: View {
     private static let peekHeight: CGFloat = 26
     /// A peek with a second line.
     private static let peekTallHeight: CGFloat = 42
-    private static let ringHeight: CGFloat = 40
+    private static let ringHeight: CGFloat = 58
     /// An agent's card under the notch.
     private static let agentHeight: CGFloat = 66
     /// A device's card under the notch.
@@ -92,6 +92,7 @@ struct NotchView: View {
     @State private var inside = false
     @State private var swipe = CGSize.zero
     @State private var swiped = false
+    @State private var dialed: CGFloat = 0
 
     /// `phase`, `tab` and `message` set where it starts, for renders of its states.
     init(notch: CGSize, events: NotchEvents = NotchEvents(), openSettings: @escaping () -> Void = {},
@@ -145,7 +146,9 @@ struct NotchView: View {
             if let event = devices.latest { show(event) }
         }
         // Stopping a ringing timer or alarm leaves hovering on its tab for a while.
-        .onChange(of: ringing) { _, _ in
+        .onChange(of: ringing) { _, ringing in
+            // A timer or alarm going off taps, felt if a finger is on the trackpad.
+            if ringing != nil { alertTap(.levelChange) }
             noteTab = (.clocks, Date() + Self.noteLinger)
         }
         .onAppear {
@@ -213,7 +216,7 @@ struct NotchView: View {
         let roomy = max(compact.width, notch.width + 2 * (notch.height + 12)) + 60
         switch look {
         case .open: return Self.openSize(notch, tall: tallPage)
-        case .ringing: return CGSize(width: max(roomy, 320), height: notch.height + Self.ringHeight)
+        case .ringing: return CGSize(width: max(roomy, ringing == .alarm ? 380 : 440), height: notch.height + Self.ringHeight)
         case .peek where agentPeek != nil:
             return CGSize(width: max(roomy, 410), height: notch.height + Self.agentHeight)
         case .peek where devicePeek != nil:
@@ -336,20 +339,10 @@ struct NotchView: View {
     // MARK: Ringing
 
     private var ringingPanel: some View {
-        let alarm = ringing == .alarm
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             ears
-            HStack(spacing: 8) {
-                Circle().fill(Theme.accent).frame(width: 5, height: 5)
-                Text(alarm ? "ALARM" : "TIMER DONE").font(Theme.label.weight(.bold)).foregroundStyle(Theme.accent)
-                Text(alarm ? clocks.alarmTime : Format.clock(clocks.duration)).font(Theme.body).foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
-                if alarm { Chip(text: "Snooze 5M", action: clocks.snooze) }
-                StopButton(action: alarm ? clocks.stop : clocks.resetTimer)
-            }
-            .lineLimit(1)
-            .padding(.horizontal, 20)
-            .frame(height: Self.ringHeight - 6)
+            RingingCard(alarm: ringing == .alarm)
+                .frame(height: Self.ringHeight - 4)
         }
         .frame(width: size.width)
     }
@@ -456,7 +449,6 @@ struct NotchView: View {
         .contentShape(Rectangle())
         .help(name)
         .onTapGesture {
-            if tab != value { Haptic.play(.alignment, prefs) }
             withAnimation(Self.opening) { tab = value }
             if value == .ai { usage.refreshIfStale() }
         }
@@ -531,28 +523,7 @@ struct NotchView: View {
         .onDisappear(perform: system.unwatch)
     }
 
-    private var clocksPage: some View {
-        HStack(alignment: .top, spacing: 24) {
-            clockColumn("Timer", badge: clocks.timerBadge) { TimerControls() }
-            clockColumn("Alarm", badge: clocks.alarmBadge) { AlarmControls() }
-        }
-    }
-
-    private func clockColumn(_ title: String, badge: Badge?, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(title.uppercased()).foregroundStyle(Theme.ink)
-                Spacer(minLength: 0)
-                if let badge {
-                    Circle().fill(badge.color).frame(width: 4, height: 4)
-                    Text(badge.text.uppercased()).foregroundStyle(badge.color)
-                }
-            }
-            .font(Theme.label)
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
+    private var clocksPage: some View { NotchClocksPage() }
 
     @ViewBuilder private var aiPage: some View {
         if agents.sessions.isEmpty {
@@ -563,7 +534,7 @@ struct NotchView: View {
                 let list = VStack(spacing: 2) {
                     ForEach(agents.ordered, id: \.id) { session in
                         AgentRow(session: session)
-                            .onTapGesture { Haptic.play(.alignment, prefs); agents.focus(session) }
+                            .onTapGesture { agents.focus(session) }
                             .contextMenu {
                                 Button("Remove") { withAnimation(.easeOut(duration: 0.15)) { agents.remove(session) } }
                                 Button("Clear All") { withAnimation(.easeOut(duration: 0.15)) { agents.clear() } }
@@ -707,7 +678,6 @@ struct NotchView: View {
     /// Clicking a note acts on it (an agent's note brings its terminal forward); otherwise a click opens the notch.
     private func click() {
         if phase == .peek, let action = message?.action {
-            tap()
             action()
             phase = .closed
         } else if phase != .open {
@@ -741,6 +711,19 @@ struct NotchView: View {
         let volumeScroll = phase == .open && page == .music && prefs.has(.scrollVolume)
         if volumeScroll, abs(dy) > abs(dx) {
             return changeVolume(by: Float(-dy) / 300)
+        }
+        // Up and down on the clocks tab dial the timer's length while it's stopped, a minute or more a step.
+        if phase == .open, page == .clocks, !clocks.timerActive, clocks.editing == nil, abs(dy) > abs(dx) {
+            if event.phase == .began || wheel { dialed = 0 }
+            dialed -= dy
+            let steps = Int(dialed / 14)
+            guard steps != 0 else { return }
+            dialed -= CGFloat(steps) * 14
+            // Each step clicks like a detent; at a minute or a day there's nothing left to turn.
+            let before = clocks.duration
+            clocks.dial(steps)
+            if clocks.duration != before { tap() }
+            return
         }
         swipe.width += dx
         swipe.height += dy
@@ -996,10 +979,9 @@ private struct IslandButton: View {
     let symbol: String
     let size: CGFloat
     let action: () -> Void
-    @Environment(Preferences.self) private var prefs
 
     var body: some View {
-        Button { Haptic.play(.generic, prefs); action() } label: {
+        Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))

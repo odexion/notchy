@@ -271,3 +271,27 @@ import Testing
         }
     }
 }
+
+@Suite struct TimerTests {
+    @Test func parsesTypedLengthsAndNames() throws {
+        #expect(Clocks.parseTimer("tea 3m")?.seconds == 180)
+        #expect(Clocks.parseTimer("tea 3m")?.label == "Tea")
+        #expect(Clocks.parseTimer("1h30")?.seconds == 5400)
+        #expect(Clocks.parseTimer("1:30")?.seconds == 90)
+        #expect(Clocks.parseTimer("25")?.seconds == 1500)
+        #expect(Clocks.parseTimer("90min")?.seconds == 5400)
+        #expect(Clocks.parseTimer("45s pasta")?.seconds == 45)
+        #expect(Clocks.parseTimer("25")?.label == nil)
+        #expect(Clocks.parseTimer("tea") == nil)
+        #expect(Clocks.parseTimer("") == nil)
+    }
+
+    @Test func dialStepsGrowWithTheLength() {
+        #expect(Clocks.dialed(300, steps: 1) == 360)
+        #expect(Clocks.dialed(600, steps: 1) == 900)
+        #expect(Clocks.dialed(900, steps: -1) == 600)
+        #expect(Clocks.dialed(3600, steps: 1) == 4500)
+        #expect(Clocks.dialed(60, steps: -3) == 60)
+        #expect(Clocks.dialed(24 * 3600, steps: 2) == 24 * 3600)
+    }
+}

@@ -332,8 +332,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ("modules", .open, .modules, nil, open),
                 ("timer", .open, .clocks, nil, tall),
                 ("ai", .open, .ai, nil, tall),
+                ("ring-timer", .closed, .music, nil, notch.height + 90),
+                ("ring-alarm", .closed, .music, nil, notch.height + 90),
             ]
             for (name, phase, tab, message, height) in states {
+                clocks.previewRinging(name == "ring-timer" ? .timer : name == "ring-alarm" ? .alarm : nil)
                 let view = NotchView(notch: notch, phase: phase, tab: tab, message: message)
                     .frame(width: window.width, height: height, alignment: .top)
                     .environment(prefs).environment(media).environment(clocks).environment(system).environment(usage)
@@ -347,6 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             prefs.notchFeatures = features
+            clocks.previewRinging(nil)
             agents.clear()
             NSApp.terminate(nil)
         }

@@ -385,8 +385,12 @@ struct TimerControls: View {
                     ClockButton(symbol: "arrow.counterclockwise", action: clocks.resetTimer)
                     PlayButton(playing: clocks.timerRunning) { clocks.timerRunning ? clocks.pauseTimer() : clocks.startTimer() }
                 } else {
-                    ForEach(Clocks.presets, id: \.self) { preset in
-                        Chip(text: "\(Int(preset / 60))M", selected: clocks.duration == preset) { clocks.duration = preset }
+                    // The recent lengths, shortest first so the chips keep their places.
+                    ForEach(clocks.recents.sorted { $0.seconds < $1.seconds }.prefix(3), id: \.self) { preset in
+                        Chip(text: Format.span(preset.seconds), selected: clocks.duration == preset.seconds && clocks.label == preset.label) {
+                            clocks.choose(preset)
+                        }
+                        .help(preset.label ?? "")
                     }
                     Spacer(minLength: 0)
                     PlayButton(playing: false, action: clocks.startTimer)
@@ -437,11 +441,17 @@ struct AlarmControls: View {
 
 /// The time in the display font; click it to type a new one. Enter or clicking away saves, Esc cancels,
 /// and text that isn't a time leaves the old one.
-private struct EditableClock: View {
+struct EditableClock: View {
     let text: String
     let field: Clocks.Field
     let editable: Bool
     let commit: (String) -> Bool
+    /// The digits' height, and how wide the field is while typing.
+    var size: CGFloat = 30
+    var width: CGFloat = 88
+    var placeholder = ""
+    /// What the field starts with while typing, if not the time shown.
+    var initial: String?
     @Environment(Clocks.self) private var clocks
     @State private var draft = ""
     @State private var done = false
@@ -449,15 +459,15 @@ private struct EditableClock: View {
 
     var body: some View {
         if clocks.editing == field {
-            TextField("", text: $draft)
+            TextField(placeholder, text: $draft)
                 .textFieldStyle(.plain)
-                .font(Theme.display(30))
+                .font(Theme.display(size))
                 .foregroundStyle(Theme.accent)
                 .tint(Theme.accent)
-                .frame(width: 88)
+                .frame(width: width)
                 .focused($focused)
                 .onAppear {
-                    draft = text
+                    draft = initial ?? text
                     done = false
                     focused = true
                 }
@@ -467,7 +477,7 @@ private struct EditableClock: View {
                 // Editing can also end from outside, e.g. clicking another app; keep what was typed.
                 .onDisappear { if !done { _ = commit(draft) } }
         } else {
-            DotClock(text: text)
+            DotClock(text: text, size: size)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     guard editable else { return }
@@ -497,7 +507,7 @@ private struct EditableClock: View {
 }
 
 /// A time in the display font. Doto's own colon is cluttered, so it is drawn as two plain dots.
-private struct DotClock: View {
+struct DotClock: View {
     let text: String
     var size: CGFloat = 30
 
@@ -520,7 +530,7 @@ private struct DotClock: View {
     }
 }
 
-private struct ClockButton: View {
+struct ClockButton: View {
     let symbol: String
     let action: () -> Void
     @State private var hovering = false

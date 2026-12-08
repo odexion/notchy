@@ -469,6 +469,16 @@ enum Format {
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 
+    /// A timer length for a chip: "45S", "5M", "1H", "1H30", or "1:30" when it isn't whole minutes.
+    static func span(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds)
+        if total < 60 { return "\(total)s" }
+        guard total % 60 == 0 else { return clock(seconds) }
+        let minutes = total / 60
+        if minutes < 60 { return "\(minutes)m" }
+        return minutes % 60 == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h\(minutes % 60)"
+    }
+
     static func duration(_ interval: TimeInterval) -> String {
         let minutes = max(0, Int(interval / 60))
         switch minutes {
