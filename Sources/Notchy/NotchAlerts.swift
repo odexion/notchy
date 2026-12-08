@@ -4,7 +4,7 @@ import SwiftUI
 struct NotchAlerts: ViewModifier {
     let show: (NotchMessage) -> Void
     @Environment(Preferences.self) private var prefs
-    @Environment(SystemMonitor.self) private var system
+    @Environment(Power.self) private var system
     @Environment(AIUsage.self) private var usage
 
     func body(content: Content) -> some View {
@@ -13,16 +13,16 @@ struct NotchAlerts: ViewModifier {
                 guard prefs.has(.battery), let old, let new, old != new, let battery = system.battery else { return }
                 let level = Format.percent(battery.level) + "%"
                 if new {
-                    show(NotchMessage(icon: .symbol("bolt.fill"), title: "Charging", detail: level, tab: .modules))
+                    show(NotchMessage(icon: .symbol("bolt.fill"), title: "Charging", detail: level))
                 } else {
                     let left = battery.minutesRemaining.map { " · " + Format.duration(Double($0) * 60) } ?? ""
-                    show(NotchMessage(icon: .symbol("battery.75percent"), title: "On battery", detail: level + left, tab: .modules))
+                    show(NotchMessage(icon: .symbol("battery.75percent"), title: "On battery", detail: level + left))
                 }
             }
             .onChange(of: lowBattery) { old, new in
                 guard prefs.has(.lowBattery), new > old, let battery = system.battery else { return }
                 show(NotchMessage(icon: .symbol("battery.25percent"), title: "Battery low",
-                                  detail: Format.percent(battery.level) + "% left", alert: true, tab: .modules))
+                                  detail: Format.percent(battery.level) + "% left", alert: true))
             }
             .onChange(of: usage.claude.windows.map(\.used)) { old, new in
                 limit("Claude", icon: .asset("claude"), state: usage.claude, old: old, new: new)
@@ -32,7 +32,7 @@ struct NotchAlerts: ViewModifier {
             }
             .onChange(of: system.thermal) { old, new in
                 guard prefs.has(.heat), new.rawValue >= 2, old.rawValue < 2 else { return }
-                show(NotchMessage(icon: .symbol("thermometer.high"), title: "Running hot", detail: new.name, alert: true, tab: .modules))
+                show(NotchMessage(icon: .symbol("thermometer.high"), title: "Running hot", detail: new.name, alert: true))
             }
     }
 

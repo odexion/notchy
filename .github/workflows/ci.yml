@@ -7,7 +7,7 @@ on:
 
 jobs:
   test:
-    # Liquid glass needs the macOS 26 SDK.
+    # Builds against the newest SDK, as the app does locally.
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4

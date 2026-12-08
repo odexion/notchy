@@ -3,7 +3,7 @@ import JavaScriptCore
 import Observation
 import SwiftUI
 
-/// A terminal coding agent whose hooks can report to Sidy.
+/// A terminal coding agent whose hooks can report to Notchy.
 enum Agent: String, CaseIterable, Codable {
     case claude, codex
 
@@ -16,7 +16,7 @@ enum Agent: String, CaseIterable, Codable {
         FileManager.default.homeDirectoryForCurrentUser.appending(path: self == .claude ? ".claude/settings.json" : ".codex/hooks.json")
     }
 
-    /// Hook events Sidy listens to, with a matcher where one is needed.
+    /// Hook events Notchy listens to, with a matcher where one is needed.
     var events: [(String, String?)] {
         switch self {
         case .claude:
@@ -29,10 +29,10 @@ enum Agent: String, CaseIterable, Codable {
     }
 }
 
-/// Adds and removes Sidy's hooks in the agents' settings, and forwards hook events to the running app.
+/// Adds and removes Notchy's hooks in the agents' settings, and forwards hook events to the running app.
 enum AgentHooks {
-    /// Marks Sidy's own hook commands, so they can be found and removed without touching anyone else's.
-    static let marker = "--sidy-hook"
+    /// Marks Notchy's own hook commands, so they can be found and removed without touching anyone else's.
+    static let marker = "--notchy-hook"
 
     /// Installs or removes the hooks. Returns a message when that couldn't be done.
     static func set(_ agent: Agent, enabled: Bool) -> String? {
@@ -42,14 +42,14 @@ enum AgentHooks {
         }
         let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
         if !enabled && !text.contains(marker) { return nil }
-        guard let path = Bundle.main.executablePath else { return "Couldn't find Sidy" }
+        guard let path = Bundle.main.executablePath else { return "Couldn't find Notchy" }
         let command = "\"\(path)\" \(marker) \(agent.rawValue)"
         guard let updated = rewrite(text, command: command, events: agent.events, enabled: enabled) else {
             return "Couldn't read \(file.lastPathComponent)"
         }
         if updated == text { return nil }
         // Keep the original once, in case anything about the edit is unwelcome.
-        let backup = file.appendingPathExtension("sidy-backup")
+        let backup = file.appendingPathExtension("notchy-backup")
         if !text.isEmpty, !FileManager.default.fileExists(atPath: backup.path) {
             try? text.write(to: backup, atomically: true, encoding: .utf8)
         }
@@ -61,7 +61,7 @@ enum AgentHooks {
         return nil
     }
 
-    /// Refreshes installed hooks at launch, so they follow Sidy if the app moved.
+    /// Refreshes installed hooks at launch, so they follow Notchy if the app moved.
     static func refresh(_ prefs: Preferences) {
         for agent in Agent.allCases where prefs.notchFeatures.contains(agent.feature) {
             _ = set(agent, enabled: true)
@@ -69,7 +69,7 @@ enum AgentHooks {
     }
 
     /// JSON.parse and JSON.stringify keep the file's key order and match the CLIs' own two-space formatting,
-    /// so the edit only shows up as Sidy's entries.
+    /// so the edit only shows up as Notchy's entries.
     static func rewrite(_ text: String, command: String, events: [(String, String?)], enabled: Bool) -> String? {
         guard let context = JSContext() else { return nil }
         var failed = false
@@ -102,7 +102,7 @@ enum AgentHooks {
         return result.toString()
     }
 
-    /// Runs as the hook itself: reads the event from stdin, hands it to the running Sidy, and exits.
+    /// Runs as the hook itself: reads the event from stdin, hands it to the running Notchy, and exits.
     /// It prints nothing, since some hooks' output is shown to the model.
     static func forward(_ agent: String) {
         let data = FileHandle.standardInput.readDataToEndOfFile()
@@ -115,7 +115,7 @@ enum AgentHooks {
         info["message"] = message.map { String($0.prefix(500)) }
         // The terminal the agent runs in, so the notch can bring it forward.
         info["app"] = ProcessInfo.processInfo.environment["__CFBundleIdentifier"]
-        // Hooks run side by side and can arrive out of order; the time lets Sidy drop stale ones.
+        // Hooks run side by side and can arrive out of order; the time lets Notchy drop stale ones.
         info["time"] = String(Date().timeIntervalSince1970)
         AgentSocket.send(info)
     }
@@ -229,7 +229,7 @@ final class Agents {
 
     /// Brings the session's terminal to the front.
     /// Opening the running app through Launch Services works like clicking its Dock icon: it comes forward even
-    /// though Sidy is never the active app, and hidden or minimized windows come back. Plain activation is the fallback.
+    /// though Notchy is never the active app, and hidden or minimized windows come back. Plain activation is the fallback.
     func focus(_ session: AgentSession) {
         guard let app = session.app, let running = NSRunningApplication.runningApplications(withBundleIdentifier: app).first
         else { return }

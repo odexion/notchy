@@ -24,15 +24,20 @@ final class AIUsage {
     @ObservationIgnored private var refreshed = Date.distantPast
     /// While the displays sleep nobody sees the limits, so the regular refresh waits and catches up on wake.
     @ObservationIgnored var paused = false {
-        didSet { if !paused { refreshIfStale(300) } }
+        didSet { if !paused, wanted() { refreshIfStale(300) } }
     }
     @ObservationIgnored private var retrying = false
 
+    /// Whether anything shows the limits: the AI tab or the limit warnings. Without either, nothing is fetched.
+    @ObservationIgnored var wanted: () -> Bool = { true }
+
     func start() {
-        refresh()
+        if wanted() { refresh() }
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
-            if self?.paused == false { self?.refresh() }
+            guard let self, !paused, wanted() else { return }
+            refresh()
         }
+        timer?.tolerance = 30
     }
 
     /// Refreshes unless the last refresh is recent, e.g. when the notch's usage tab opens.

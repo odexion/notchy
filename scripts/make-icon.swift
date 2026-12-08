@@ -44,7 +44,7 @@ func draw(_ ctx: CGContext) {
     ctx.fillEllipse(in: CGRect(x: center.x - 40, y: center.y - 40, width: 80, height: 80))
 
     // The name underneath, set like a tile's label.
-    let label = NSAttributedString(string: "SIDY", attributes: [
+    let label = NSAttributedString(string: "NOTCHY", attributes: [
         .font: NSFont.systemFont(ofSize: 124, weight: .bold),
         .foregroundColor: ink,
         .kern: 10,

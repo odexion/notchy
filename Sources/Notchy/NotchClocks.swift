@@ -90,10 +90,12 @@ private struct AlarmLine: View {
                           size: 13, width: 52)
                 .opacity(clocks.alarmOn || clocks.editing == .alarm ? 1 : 0.4)
             if clocks.alarmOn, let next = clocks.alarmNext {
-                Text("IN " + Format.duration(next.timeIntervalSince(clocks.now) + 59).uppercased())
-                    .font(Theme.label)
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
+                TimelineView(.everyMinute) { context in
+                    Text("IN " + Format.duration(next.timeIntervalSince(context.date) + 59).uppercased())
+                        .font(Theme.label)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
             }
             MiniSwitch(on: clocks.alarmOn) { clocks.alarmOn.toggle() }
                 .help(clocks.alarmOn ? "Turn the alarm off" : "Turn the alarm on")

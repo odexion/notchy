@@ -79,7 +79,7 @@ void mb_info(void *perl, void *cv) {
 }
 
 /// Prints a snapshot line whenever the track, player or playback state changes, and every ten seconds
-/// to keep the position in step. Runs until the app's end of stdin closes, so it never outlives Sidy.
+/// to keep the position in step. Runs until the app's end of stdin closes, so it never outlives Notchy.
 void mb_stream(void *perl, void *cv) {
     void (*registerFor)(dispatch_queue_t) = remote("MRMediaRemoteRegisterForNowPlayingNotifications");
     if (!registerFor) return;

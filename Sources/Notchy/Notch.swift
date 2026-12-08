@@ -30,7 +30,7 @@ struct NotchMessage {
 /// and hovering (or clicking) opens a full player, with tabs for the timer and alarm and for agent sessions.
 struct NotchView: View {
     enum Phase { case closed, peek, open }
-    enum Tab { case music, modules, clocks, ai }
+    enum Tab { case music, clocks, ai }
     private enum Look { case closed, peek, ringing, open }
 
     /// Room around the open notch for its shadow.
@@ -77,7 +77,6 @@ struct NotchView: View {
     @Environment(Preferences.self) private var prefs
     @Environment(Clocks.self) private var clocks
     @Environment(AIUsage.self) private var usage
-    @Environment(SystemMonitor.self) private var system
     @Environment(Agents.self) private var agents
     @Environment(DeviceEvents.self) private var devices
     @State private var phase: Phase
@@ -184,13 +183,12 @@ struct NotchView: View {
     /// The AI tab has more sessions than its three rows show, so two-finger scrolls belong to its list.
     private var agentsScroll: Bool { phase == .open && page == .ai && agents.sessions.count > 3 }
 
-    /// The player, the timer controls and the session tiles need a little more height than the gauges.
+    /// The player, the timer controls and the session tiles need a little more height than the AI limits.
     private var tallPage: Bool { page == .music || page == .clocks || (page == .ai && !agents.sessions.isEmpty) }
 
     /// The open notch's tab, falling back to music when a tab's feature is off.
     private var page: Tab {
         switch tab {
-        case .modules where prefs.has(.modulesTab): .modules
         case .clocks where prefs.has(.clocks): .clocks
         case .ai where prefs.has(.usageTab): .ai
         default: .music
@@ -356,7 +354,6 @@ struct NotchView: View {
             Group {
                 switch page {
                 case .music: musicPage
-                case .modules: modulesPage
                 case .clocks: clocksPage
                 case .ai: aiPage
                 }
@@ -372,11 +369,10 @@ struct NotchView: View {
     /// or what the tab is showing.
     private var header: some View {
         HStack(spacing: 6) {
-            if prefs.has(.modulesTab) || prefs.has(.clocks) || prefs.has(.usageTab) {
+            if prefs.has(.clocks) || prefs.has(.usageTab) {
                 // Icons, since words wouldn't fit beside the camera.
                 HStack(spacing: 10) {
                     tabButton("music.note", "Music", .music)
-                    if prefs.has(.modulesTab) { tabButton("square.grid.2x2", "Modules", .modules) }
                     if prefs.has(.clocks) { tabButton("timer", "Timer & alarm", .clocks) }
                     if prefs.has(.usageTab) { tabButton("AI", .ai) { DotHex().frame(width: 12, height: 12) } }
                 }
@@ -397,7 +393,7 @@ struct NotchView: View {
                         Circle().fill(color).frame(width: 4, height: 4)
                         Text(source.uppercased()).foregroundStyle(color)
                     }
-                case .modules, .clocks:
+                case .clocks:
                     EmptyView()
                 case .ai:
                     sessionsSummary
@@ -495,32 +491,6 @@ struct NotchView: View {
             .disabled(media.source == nil)
             .opacity(media.source == nil ? 0.35 : 1)
         }
-    }
-
-    /// The sidebar's gauges in one row, in the sidebar's order. Modules with their own tab, or no gauge, are left out.
-    private var modulesPage: some View {
-        let modules = prefs.visible.filter { ![.media, .timer, .alarm, .notes].contains($0) }
-        let spacing: CGFloat = 4
-        let room = Self.openSize(notch).width - Self.openInset * 2
-        let width = min(46, (room - spacing * CGFloat(max(modules.count - 1, 0))) / CGFloat(max(modules.count, 1)))
-        return Group {
-            if modules.isEmpty {
-                Text("Turn modules on in Settings → General").font(Theme.body).foregroundStyle(Theme.muted)
-            } else {
-                HStack(spacing: spacing) {
-                    ForEach(modules) { module in
-                        ModuleTile(module: module, width: width)
-                            .help(module.title)
-                            .contextMenu {
-                                if module.showsUsage { Button("Refresh Usage", action: usage.refresh) }
-                            }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear(perform: system.watch)
-        .onDisappear(perform: system.unwatch)
     }
 
     private var clocksPage: some View { NotchClocksPage() }
@@ -1008,7 +978,7 @@ enum Haptic {
     }
 }
 
-/// "•••" like the one under the sidebar's pill; opens Sidy's notch settings.
+/// "•••" that opens Notchy's settings.
 private struct NotchSettingsDots: View {
     let action: () -> Void
     @State private var hovering = false
@@ -1029,7 +999,7 @@ private struct NotchSettingsDots: View {
 }
 
 private extension AnyTransition {
-    /// Contents fade, sharpen and grow in from the notch, like the sidebar's opening animation.
+    /// Contents fade, sharpen and grow in from the notch.
     static var notchContent: AnyTransition {
         .modifier(active: NotchContentReveal(progress: 0), identity: NotchContentReveal(progress: 1))
     }

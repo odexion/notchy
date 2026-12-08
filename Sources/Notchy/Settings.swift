@@ -29,7 +29,7 @@ struct SettingsView: View {
         @Bindable var prefs = prefs
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("SIDY").font(Theme.display(30)).kerning(3).foregroundStyle(Theme.ink)
+                Text("NOTCHY").font(Theme.display(30)).kerning(3).foregroundStyle(Theme.ink)
                 HStack(spacing: 6) {
                     Circle().fill(Theme.accent).frame(width: 5, height: 5)
                     Text("Settings").font(Theme.label).foregroundStyle(Theme.muted)
@@ -38,10 +38,7 @@ struct SettingsView: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 26)
 
-            VStack(spacing: 12) {
-                navGroup("Sidebar", isOn: $prefs.sidebar, pages: SettingsPage.sidebarPages)
-                navGroup("Notch", isOn: $prefs.notch, pages: SettingsPage.notchPages)
-            }
+            navGroup("Notch", isOn: $prefs.notch, pages: SettingsPage.notchPages)
 
             Spacer()
 
@@ -60,7 +57,7 @@ struct SettingsView: View {
         .background(Color(white: 0.035))
     }
 
-    /// The sidebar and the notch each get a framed group, headed by the switch that turns them on.
+    /// The notch's pages in a framed group, headed by the switch that turns it on.
     private func navGroup(_ title: String, isOn: Binding<Bool>, pages: [SettingsPage]) -> some View {
         VStack(spacing: 2) {
             HStack(spacing: 6) {
@@ -98,53 +95,32 @@ struct SettingsView: View {
         .onTapGesture { prefs.settingsPage = page }
     }
 
-    /// The switch a page's group hangs on: the sidebar's or the notch's.
-    private func groupSwitch(_ page: SettingsPage) -> Binding<Bool>? {
-        @Bindable var prefs = prefs
-        if SettingsPage.sidebarPages.contains(page) { return $prefs.sidebar }
-        if SettingsPage.notchPages.contains(page) { return $prefs.notch }
-        return nil
-    }
-
-    /// A page whose sidebar or notch is switched off. Modules stay editable: the notch's modules tab uses them too.
-    private func pageOff(_ page: SettingsPage) -> Bool {
-        switch page {
-        case .sidebar: !prefs.sidebar
-        case .notch, .tabs, .gestures, .activities, .agents: !prefs.notch
-        case .modules, .general: false
-        }
-    }
+    /// A page of the notch while the notch is switched off.
+    private func pageOff(_ page: SettingsPage) -> Bool { page != .general && !prefs.notch }
 
     // MARK: Pages
 
     @ViewBuilder
     private var page: some View {
+        @Bindable var prefs = prefs
         let current = prefs.settingsPage
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                if let group = current.group {
-                    Text(group.uppercased()).font(Theme.label).foregroundStyle(Theme.accent)
-                }
                 Text(current.title).font(.system(size: 20, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.ink)
                 Text(current.subtitle).font(Theme.body).foregroundStyle(Theme.muted)
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 20)
 
-            if pageOff(current), let group = current.group, let isOn = groupSwitch(current) {
-                offNotice(group, isOn: isOn)
+            if pageOff(current) {
+                offNotice("Notch", isOn: $prefs.notch)
             }
 
-            if current == .modules {
-                // The list scrolls and reorders on its own.
-                modules
-            } else {
-                ScrollView {
-                    content(for: current).padding(.bottom, 24)
-                }
-                .scrollIndicators(.never)
-                .dimmed(pageOff(current))
+            ScrollView {
+                content(for: current).padding(.bottom, 24)
             }
+            .scrollIndicators(.never)
+            .dimmed(pageOff(current))
         }
         .padding(.horizontal, 28)
         .padding(.top, 48)
@@ -154,62 +130,12 @@ struct SettingsView: View {
     @ViewBuilder
     private func content(for page: SettingsPage) -> some View {
         switch page {
-        case .sidebar: sidebar
-        case .modules: EmptyView()
         case .notch: notch
         case .tabs: tabs
         case .gestures: featureSection("On the notch", NotchFeature.gestures)
         case .activities: activities
         case .agents: agents
         case .general: general
-        }
-    }
-
-    private var sidebar: some View {
-        @Bindable var prefs = prefs
-        return VStack(alignment: .leading, spacing: 22) {
-            section("Placement") {
-                row("Screen edge", "The side of the screen the sidebar sits on") {
-                    SegmentedPicker(selection: $prefs.edge, options: [(.left, "Left"), (.right, "Right")])
-                }
-                divider
-                row("Auto-hide", "Tucks it off the edge, like the Dock. Push the pointer against the edge to bring it back") {
-                    Toggle("", isOn: $prefs.autoHide)
-                }
-            }
-            section("Look") {
-                if glassAvailable {
-                    row("Liquid glass", "Glass in place of the dark pill and cards") { Toggle("", isOn: $prefs.glass) }
-                    divider
-                }
-                row("Detailed style", "Every module as a full card instead of the slim pill") { Toggle("", isOn: $prefs.detailed) }
-                if prefs.detailed {
-                    divider
-                    row("Show header", "The SIDY title above the cards", nested: true) { Toggle("", isOn: $prefs.showHeader) }
-                }
-            }
-        }
-    }
-
-    private var modules: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            sectionLabel("\(prefs.visible.count) of \(prefs.order.count) on", trailing: "drag to reorder")
-            List {
-                ForEach(prefs.order) { module in
-                    moduleRow(module)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 2))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                }
-                .onMove { prefs.order.move(fromOffsets: $0, toOffset: $1) }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .scrollIndicators(.never)
-            .environment(\.defaultMinListRowHeight, Self.rowHeight)
-            .padding(.vertical, 6)
-            .panel()
-            .padding(.bottom, 24)
         }
     }
 
@@ -269,7 +195,7 @@ struct SettingsView: View {
 
     private var general: some View {
         group {
-            row("Launch at login", "Opens Sidy when you log in to your Mac") {
+            row("Launch at login", "Opens Notchy when you log in to your Mac") {
                 Toggle("", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
                         try? enabled ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
@@ -277,7 +203,7 @@ struct SettingsView: View {
                     }
             }
             divider
-            row("Quit Sidy", "Closes the sidebar, the notch and the menu bar icon until you open Sidy again") {
+            row("Quit Notchy", "Closes the notch and the menu bar icon until you open Notchy again") {
                 pillButton("Quit") { NSApp.terminate(nil) }
             }
         }
@@ -316,7 +242,7 @@ struct SettingsView: View {
         .padding(.bottom, 18)
     }
 
-    /// Agent switches also add or remove Sidy's hooks; if that fails the switch goes back and says why.
+    /// Agent switches also add or remove Notchy's hooks; if that fails the switch goes back and says why.
     private func toggle(_ feature: NotchFeature) {
         prefs.toggle(feature)
         guard let agent = Agent.allCases.first(where: { $0.feature == feature }) else { return }
@@ -362,25 +288,6 @@ struct SettingsView: View {
         .font(Theme.label)
         .padding(.horizontal, 4)
         .padding(.bottom, 8)
-    }
-
-    private func moduleRow(_ module: Module) -> some View {
-        let on = !prefs.hidden.contains(module)
-        return HStack(spacing: 10) {
-            IconView(icon: module.icon)
-                .frame(width: 14, height: 14)
-                .foregroundStyle(on ? Theme.ink : Theme.muted)
-            Text(module.title)
-                .font(Theme.body)
-                .foregroundStyle(on ? Theme.ink : Theme.muted)
-            Spacer()
-            Toggle("", isOn: Binding(get: { on }, set: { _ in prefs.toggle(module) }))
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(Theme.muted.opacity(0.6))
-        }
-        .frame(height: Self.rowHeight)
-        .contentShape(Rectangle())
     }
 
     /// A setting with its explanation under it. `nested` marks one that only matters while the one above it is on.

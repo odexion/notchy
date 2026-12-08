@@ -75,7 +75,7 @@ final class NowPlaying {
     }
 
     /// Something on screen shows the track.
-    private var wanted: Bool { (prefs.sidebar && prefs.visible.contains(.media)) || prefs.notch }
+    private var wanted: Bool { prefs.notch }
 
     /// Album art for the current track, once the player has sent it.
     var artwork: DotArt? { artworkKey != nil && artworkKey == trackKey ? storedArtwork : nil }
@@ -103,7 +103,7 @@ final class NowPlaying {
         guard wanted, stream == nil, streamFailures < 5, let process = Self.bridgeProcess("mb_stream") else { return }
         let output = Pipe()
         process.standardOutput = output
-        // Sidy holds the write end; when Sidy quits it closes and the bridge exits.
+        // Notchy holds the write end; when Notchy quits it closes and the bridge exits.
         process.standardInput = Pipe()
         var buffer = Data()
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in

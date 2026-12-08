@@ -72,16 +72,16 @@ final class Clocks {
         tick()
     }
 
-    /// Sets one tick for the next moment anything shown changes: the next second while the timer runs,
-    /// else the next whole minute, or the alarm if that comes first.
+    /// Sets one tick for the next moment something happens: the next second while the timer runs, else the alarm.
+    /// With neither, nothing wakes at all; the alarm's "in 9h" redraws on its own while it's on screen.
     private func reschedule() {
         guard started else { return }
         ticker?.invalidate()
+        ticker = nil
         let date = Date()
-        var next = timerEnd != nil
-            ? date.addingTimeInterval(1)
-            : Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60 + 60)
-        if let alarmNext, alarmNext < next { next = max(alarmNext, date) }
+        var next = timerEnd != nil ? date.addingTimeInterval(1) : nil
+        if let alarmNext, next.map({ alarmNext < $0 }) ?? true { next = max(alarmNext, date) }
+        guard let next else { return }
         let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in self?.tick() }
         timer.tolerance = timerEnd != nil ? 0.1 : 0.5
         RunLoop.main.add(timer, forMode: .common)
@@ -287,13 +287,6 @@ final class Clocks {
 
     // MARK: Ringing
 
-    func isRinging(_ module: Module) -> Bool {
-        switch (ringing, module) {
-        case (.timer, .timer), (.alarm, .alarm): true
-        default: false
-        }
-    }
-
     /// Dev helper for snapshots: shows a timer or the alarm as ringing, without the sound.
     func previewRinging(_ kind: Ringing?) { ringing = kind }
 
@@ -333,7 +326,7 @@ final class Clocks {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "sidy.\(kind)", content: content, trigger: nil))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "notchy.\(kind)", content: content, trigger: nil))
     }
 
     private func askPermission() {

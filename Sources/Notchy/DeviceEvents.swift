@@ -76,9 +76,24 @@ final class DeviceEvents {
         watchNetwork()
         watchDrives()
         watchDisplays()
-        // There's no notification for Caps Lock without Accessibility access, so it's read twice a second.
-        capsTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkCapsLock() }
-        capsTimer?.tolerance = 0.25
+        paceCapsLock()
+    }
+
+    /// The displays are off, so nothing beside the notch can be seen.
+    var asleep = false { didSet { paceCapsLock() } }
+
+    /// There's no notification for Caps Lock without Accessibility access, so it's read twice a second, but only
+    /// while its light is switched on and the displays are awake.
+    func paceCapsLock() {
+        let wanted = prefs.has(.capsLock) && !asleep
+        if wanted, capsTimer == nil {
+            capsTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkCapsLock() }
+            capsTimer?.tolerance = 0.25
+        } else if !wanted, let timer = capsTimer {
+            timer.invalidate()
+            capsTimer = nil
+            if capsLock { capsLock = false }
+        }
     }
 
     private func post(_ event: DeviceEvent) {
@@ -303,7 +318,7 @@ final class DeviceEvents {
             let state = Network(online: path.status == .satisfied, link: link)
             DispatchQueue.main.async { self?.networkChanged(state) }
         }
-        monitor.start(queue: DispatchQueue(label: "com.odexion.sidy.network", qos: .utility))
+        monitor.start(queue: DispatchQueue(label: "com.odexion.notchy.network", qos: .utility))
     }
 
     /// The first state is where things start. After that a change has to hold for two seconds, so a network

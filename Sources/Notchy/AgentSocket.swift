@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// Carries hook events from the agents' hook processes to the running Sidy over a Unix socket.
+/// Carries hook events from the agents' hook processes to the running Notchy over a Unix socket.
 /// It sits in the per-user temporary folder, which only this user can open, and the app also checks
 /// that each sender is this user, so other accounts can neither read replies nor post fake events.
 enum AgentSocket {
@@ -9,13 +9,13 @@ enum AgentSocket {
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
         let folder = confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) > 0
             ? String(cString: buffer) : NSTemporaryDirectory()
-        return (folder as NSString).appendingPathComponent("com.odexion.sidy.agents")
+        return (folder as NSString).appendingPathComponent("com.odexion.notchy.agents")
     }
 
     /// The most a hook sends: a 500-character message plus a few fields.
     private static let limit = 64 * 1024
 
-    /// Sends one event and returns once it is written. Quietly does nothing when Sidy isn't running.
+    /// Sends one event and returns once it is written. Quietly does nothing when Notchy isn't running.
     static func send(_ info: [String: String], to path: String = path) {
         guard let data = try? JSONSerialization.data(withJSONObject: info), let fd = connect(path) else { return }
         defer { close(fd) }
@@ -29,7 +29,7 @@ enum AgentSocket {
         }
     }
 
-    /// Listens for events and hands each to `receive` on the main queue. Returns nil when another Sidy
+    /// Listens for events and hands each to `receive` on the main queue. Returns nil when another Notchy
     /// already listens, e.g. while a snapshot render runs beside the real app, or the socket can't be made.
     static func listen(at path: String = path, _ receive: @escaping ([String: String]) -> Void) -> DispatchSourceRead? {
         if let fd = connect(path) {
@@ -49,7 +49,7 @@ enum AgentSocket {
             close(fd)
             return nil
         }
-        let queue = DispatchQueue(label: "com.odexion.sidy.agents")
+        let queue = DispatchQueue(label: "com.odexion.notchy.agents")
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         source.setEventHandler {
             let client = accept(fd, nil, nil)

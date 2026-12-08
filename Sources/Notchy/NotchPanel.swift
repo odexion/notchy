@@ -29,7 +29,7 @@ final class NotchEvents {
     var resigned: (() -> Void)?
 }
 
-/// A transparent panel over the menu bar, centered on the notch. Like the sidebar, its empty areas pass clicks through.
+/// A transparent panel over the menu bar, centered on the notch. Its empty areas pass clicks through.
 final class NotchPanel: NSPanel {
     let events = NotchEvents()
     override var canBecomeKey: Bool { true }

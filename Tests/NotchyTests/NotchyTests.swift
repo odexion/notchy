@@ -1,44 +1,11 @@
 import AppKit
 import CoreAudio
-import CryptoKit
 import Foundation
 import Testing
-@testable import Sidy
-
-@Suite struct UpdaterTests {
-    @Test func comparesVersions() {
-        #expect(Updater.isNewer("1.7.2", than: "1.7.1"))
-        #expect(Updater.isNewer("1.10.0", than: "1.9.9"))
-        #expect(Updater.isNewer("2", than: "1.99"))
-        #expect(!Updater.isNewer("1.7", than: "1.7.0"))
-        #expect(!Updater.isNewer("1.7.0", than: "1.7.1"))
-    }
-
-    @Test func picksTheSignedZip() {
-        let base = "https://github.com/odexion/sidy/releases/download/v1.8.0/Sidy-1.8.0-arm64.zip"
-        let release = Updater.release(tag: "v1.8.0", links: [base, base + ".sig"])
-        #expect(release?.asset.absoluteString == base)
-        #expect(release?.signature.absoluteString == base + ".sig")
-        #expect(Updater.release(tag: "v1.8.0", links: [base]) == nil)
-    }
-
-    @Test func publicKeyIsValid() throws {
-        let raw = try #require(Data(base64Encoded: Updater.publicKey))
-        _ = try Curve25519.Signing.PublicKey(rawRepresentation: raw)
-    }
-
-    @Test func refusesUnsignedAndTamperedData() {
-        let data = Data("Sidy.zip".utf8)
-        #expect(!Updater.verify(data, signature: Data()))
-        #expect(!Updater.verify(data, signature: Data("not base64!".utf8)))
-        // A valid signature from a different key.
-        let signature = try! Curve25519.Signing.PrivateKey().signature(for: data)
-        #expect(!Updater.verify(data, signature: Data(signature.base64EncodedString().utf8)))
-    }
-}
+@testable import Notchy
 
 @Suite struct HookTests {
-    let command = "\"/Applications/Sidy.app/Contents/MacOS/Sidy\" --sidy-hook claude"
+    let command = "\"/Applications/Notchy.app/Contents/MacOS/Notchy\" --notchy-hook claude"
 
     private func parse(_ text: String?) throws -> [String: Any] {
         let text = try #require(text)
@@ -90,7 +57,7 @@ import Testing
 
 @Suite struct AgentTests {
     private func session(_ state: AgentSession.State, hoursAgo: Double, message: String? = nil) -> AgentSession {
-        AgentSession(id: UUID().uuidString, agent: .claude, project: "sidy", state: state,
+        AgentSession(id: UUID().uuidString, agent: .claude, project: "notchy", state: state,
                      since: Date(timeIntervalSinceNow: -hoursAgo * 3600), message: message)
     }
 
@@ -106,7 +73,7 @@ import Testing
     }
 
     @Test func socketCarriesEvents() async throws {
-        let path = NSTemporaryDirectory() + "sidy-test-\(getpid())"
+        let path = NSTemporaryDirectory() + "notchy-test-\(getpid())"
         defer { unlink(path) }
         let event = ["agent": "claude", "session": "abc", "event": "Stop", "message": "Finished"]
         let received: [String: String] = await withCheckedContinuation { done in
@@ -152,31 +119,6 @@ import Testing
         #expect(snapshot.windows.map(\.label) == ["5h", "7d"])
         #expect(snapshot.windows[0].resetsAt == Date(timeIntervalSince1970: 1_800_000_000))
         #expect(AIUsage.codexSnapshot([:]) == nil)
-    }
-}
-
-@Suite struct MonitorTests {
-    @Test @MainActor func pacesToWhatIsOnScreen() {
-        let system = SystemMonitor()
-        system.sidebarWatching = false
-        system.start()
-        #expect(system.interval == 60)
-        system.watch()
-        #expect(system.interval == 2)
-        system.unwatch()
-        #expect(system.interval == 60)
-        system.sidebarWatching = true
-        #expect(system.interval == 2)
-        system.displaysAsleep = true
-        #expect(system.interval == nil)
-        system.displaysAsleep = false
-        #expect(system.interval == 2)
-        #expect(system.memoryUsed > 0)
-        // Unbalanced unwatching never leaves it stuck slow.
-        system.sidebarWatching = false
-        system.unwatch()
-        system.watch()
-        #expect(system.interval == 2)
     }
 }
 
