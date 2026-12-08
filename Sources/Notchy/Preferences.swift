@@ -186,8 +186,6 @@ enum NotchFeature: String, CaseIterable {
 final class Preferences {
     private let defaults = UserDefaults.standard
 
-    /// Off hides the notch; opening Notchy again shows Settings, where it can be turned back on.
-    var notch: Bool { didSet { defaults.set(notch, forKey: "notch"); onLayoutChange?() } }
     var notchDisplay: NotchDisplay { didSet { defaults.set(notchDisplay.rawValue, forKey: "notch.display"); onLayoutChange?() } }
     var notchFeatures: Set<NotchFeature> {
         didSet { defaults.set(notchFeatures.map(\.rawValue), forKey: "notch.features"); onLayoutChange?() }
@@ -199,7 +197,7 @@ final class Preferences {
     @ObservationIgnored var onLayoutChange: (() -> Void)?
 
     init() {
-        notch = defaults.object(forKey: "notch") as? Bool ?? true
+        defaults.removeObject(forKey: "notch")  // The old switch that hid the notch; quitting does that now.
         notchDisplay = NotchDisplay(rawValue: defaults.string(forKey: "notch.display") ?? "") ?? .notched
         // Features this Mac hasn't seen yet start with their default.
         let seen = Set((defaults.stringArray(forKey: "notch.seen") ?? []).compactMap(NotchFeature.init))

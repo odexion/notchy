@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let prefs = Preferences()
     let power = Power()
     let usage = AIUsage()
-    lazy var media = NowPlaying(prefs: prefs)
+    lazy var media = NowPlaying()
     let clocks = Clocks()
     let agents = Agents()
     lazy var devices = DeviceEvents(prefs: prefs)

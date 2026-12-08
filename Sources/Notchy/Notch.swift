@@ -87,6 +87,7 @@ struct NotchView: View {
     @State private var noteTab: (tab: Tab, until: Date)?
     @State private var volume: Float?
     @State private var hoverWork: DispatchWorkItem?
+    @Namespace private var tabSpace
     @State private var peekWork: DispatchWorkItem?
     @State private var volumeWork: DispatchWorkItem?
     @State private var inside = false
@@ -377,12 +378,14 @@ struct NotchView: View {
     private var header: some View {
         HStack(spacing: 6) {
             if prefs.has(.clocks) || prefs.has(.usageTab) {
-                // Icons, since words wouldn't fit beside the camera.
-                HStack(spacing: 10) {
+                // Icons in one capsule, since words wouldn't fit beside the camera; a lit pill slides to the open tab.
+                HStack(spacing: 0) {
                     tabButton("music.note", "Music", .music)
                     if prefs.has(.clocks) { tabButton("timer", "Timer & alarm", .clocks) }
-                    if prefs.has(.usageTab) { tabButton("AI", .ai) { DotHex().frame(width: 12, height: 12) } }
+                    if prefs.has(.usageTab) { tabButton("AI", .ai) { DotHex().frame(width: 11, height: 11) } }
                 }
+                .padding(2)
+                .background(Capsule().fill(.white.opacity(0.07)))
             } else {
                 Text("NOW PLAYING").foregroundStyle(Theme.muted)
             }
@@ -440,19 +443,14 @@ struct NotchView: View {
         }
     }
 
-    /// The selected tab's icon turns orange.
+    /// The open tab's icon turns orange on a lit pill.
     private func tabButton(_ symbol: String, _ name: String, _ value: Tab) -> some View {
-        tabButton(name, value) { Image(systemName: symbol).font(.system(size: 10, weight: .medium)) }
+        tabButton(name, value) { Image(systemName: symbol).font(.system(size: 9.5, weight: .semibold)) }
     }
 
     private func tabButton(_ name: String, _ value: Tab, glyph: () -> some View) -> some View {
-        glyph()
-            .foregroundStyle(page == value ? Theme.accent : Theme.muted)
-            .frame(width: 14, height: 14)
-        .contentShape(Rectangle())
-        .help(name)
-        .onTapGesture {
-            withAnimation(Self.opening) { tab = value }
+        NotchTabButton(name: name, selected: page == value, space: tabSpace, glyph: glyph()) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { tab = value }
             if value == .ai { usage.refreshIfStale() }
         }
     }
@@ -985,9 +983,36 @@ enum Haptic {
     }
 }
 
-/// "•••" that opens Notchy's settings.
+/// One icon in the tab capsule. The open tab sits on the shared lit pill; the others light up under the pointer.
+private struct NotchTabButton<Glyph: View>: View {
+    let name: String
+    let selected: Bool
+    let space: Namespace.ID
+    let glyph: Glyph
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        glyph
+            .foregroundStyle(selected ? Theme.accent : hovering ? Theme.ink : Theme.muted)
+            .frame(width: 26, height: 18)
+            .background {
+                if selected {
+                    Capsule()
+                        .fill(Theme.accent.opacity(0.18))
+                        .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.25), lineWidth: 0.5))
+                        .matchedGeometryEffect(id: "tab", in: space)
+                }
+            }
+            .contentShape(Capsule())
+            .onHover { hovering = $0 }
+            .onTapGesture(perform: action)
+            .help(name)
+    }
+}
+
+/// "•••" in a round button matching the tab capsule, which opens Settings. An orange dot means an update is waiting.
 private struct NotchSettingsDots: View {
-    /// An update is waiting; Settings → General has the button.
     var badge = false
     let action: () -> Void
     @State private var hovering = false
@@ -995,15 +1020,20 @@ private struct NotchSettingsDots: View {
     var body: some View {
         HStack(spacing: 2.5) {
             ForEach(0..<3, id: \.self) { _ in
-                Circle().fill(hovering ? Theme.accent : Theme.muted).frame(width: 3, height: 3)
+                Circle().fill(hovering ? Theme.ink : Theme.muted).frame(width: 2.5, height: 2.5)
             }
         }
-        .frame(width: 20, height: 16)
+        .frame(width: 22, height: 22)
+        .background(Circle().fill(.white.opacity(hovering ? 0.12 : 0.07)))
         .overlay(alignment: .topTrailing) {
-            if badge { Circle().fill(Theme.accent).frame(width: 5, height: 5).offset(x: 1, y: 1) }
+            if badge {
+                Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                    .overlay(Circle().strokeBorder(.black, lineWidth: 1.2))
+                    .offset(x: 1, y: -1)
+            }
         }
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
+        .contentShape(Circle())
+        .onHover { over in withAnimation(.easeOut(duration: 0.12)) { hovering = over } }
         .onTapGesture(perform: action)
         .help(badge ? "Settings · an update is ready" : "Settings")
         .padding(.leading, 4)

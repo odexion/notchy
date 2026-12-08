@@ -85,7 +85,7 @@ final class NotchController {
     }
 
     func update() {
-        let screens = prefs.notch ? targetScreens : []
+        let screens = targetScreens
         let wanted = Set(screens.compactMap(\.displayID))
         for (id, entry) in entries where !wanted.contains(id) {
             entry.panel.orderOut(nil)

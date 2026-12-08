@@ -20,7 +20,6 @@ final class NowPlaying {
     private var elapsed = 0.0
     private var elapsedAt = Date()
 
-    private let prefs: Preferences
     /// Polls, and retries the bridge, only while the bridge isn't running.
     private var timer: Timer?
     private var polling = false
@@ -47,35 +46,20 @@ final class NowPlaying {
         "com.vivaldi.Vivaldi",
     ]
 
-    init(prefs: Preferences) { self.prefs = prefs }
+    func start() { update() }
 
-    func start() { follow() }
-
-    /// Starts or stops the bridge as the track comes into and out of view.
-    func follow() {
-        withObservationTracking { _ = wanted } onChange: {
-            // The delegate lives as long as the app, and reaching it through Main keeps it out of this @Sendable closure.
-            DispatchQueue.main.async { Main.delegate.media.follow() }
-        }
-        update()
-    }
-
-    /// Runs the bridge while the track is wanted, and polls instead while the bridge won't run.
+    /// Runs the bridge, and polls instead while the bridge won't run.
     private func update() {
-        if wanted, stream == nil { startStream(); poll() }
-        if wanted, stream == nil {
+        if stream == nil { startStream(); poll() }
+        if stream == nil {
             guard timer == nil else { return }
             timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.update() }
             timer?.tolerance = 1
         } else {
-            if !wanted { stopStream() }
             timer?.invalidate()
             timer = nil
         }
     }
-
-    /// Something on screen shows the track.
-    private var wanted: Bool { prefs.notch }
 
     /// Album art for the current track, once the player has sent it.
     var artwork: DotArt? { artworkKey != nil && artworkKey == trackKey ? storedArtwork : nil }
@@ -85,7 +69,7 @@ final class NowPlaying {
 
     /// One snapshot, for when the stream isn't running.
     func poll() {
-        guard wanted, stream == nil, !polling else { return }
+        guard stream == nil, !polling else { return }
         polling = true
         let have = artworkKey ?? ""
         DispatchQueue.global(qos: .utility).async {
@@ -100,7 +84,7 @@ final class NowPlaying {
 
     private func startStream() {
         // A bridge that keeps dying (e.g. a future macOS closing the loophole) leaves polling in charge.
-        guard wanted, stream == nil, streamFailures < 5, let process = Self.bridgeProcess("mb_stream") else { return }
+        guard stream == nil, streamFailures < 5, let process = Self.bridgeProcess("mb_stream") else { return }
         let output = Pipe()
         process.standardOutput = output
         // Notchy holds the write end; when Notchy quits it closes and the bridge exits.

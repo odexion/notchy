@@ -161,13 +161,13 @@ import Testing
     let browser: [String: Any] = ["title": "Video", "artist": "Channel", "playing": true, "duration": 600.0, "bundle": "app.zen-browser.zen"]
 
     @Test func showsMusicAppsAtOnce() {
-        let media = NowPlaying(prefs: Preferences())
+        let media = NowPlaying()
         media.receive(spotify, artwork: nil)
         #expect(media.title == "Song")
     }
 
     @Test func ignoresGIFsAndPausedPreviews() {
-        let media = NowPlaying(prefs: Preferences())
+        let media = NowPlaying()
         var gif = browser
         gif["duration"] = 6.0
         media.receive(gif, artwork: nil)
@@ -178,7 +178,7 @@ import Testing
     }
 
     @Test func showsBrowserTracksOnceTheyKeepPlaying() async throws {
-        let media = NowPlaying(prefs: Preferences())
+        let media = NowPlaying()
         media.receive(spotify, artwork: nil)
         media.receive(browser, artwork: nil)
         #expect(media.title == "Song")

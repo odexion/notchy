@@ -41,12 +41,6 @@ struct SettingsView: View {
                     Text("Notchy \(updater.current)").font(.system(size: 11)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                HStack(spacing: 8) {
-                    Text(prefs.notch ? "NOTCH ON" : "NOTCH OFF")
-                        .font(Theme.label)
-                        .foregroundStyle(prefs.notch ? Theme.ink : Theme.muted)
-                    Toggle("", isOn: $prefs.notch)
-                }
             }
             LazyVGrid(columns: columns, spacing: Self.gap) {
                 card(.notch) {
@@ -100,7 +94,7 @@ struct SettingsView: View {
     private func card(_ page: SettingsPage, open: (() -> Void)? = nil, @ViewBuilder rows: @escaping () -> some View) -> some View {
         let alert = page == .general && updater.state != .idle
         return SettingsCard(page: page, status: open == nil ? status(page) : "\(count(page.features)) · OPEN ›",
-                            alert: alert, dimmed: pageOff(page), open: open, rows: rows)
+                            alert: alert, open: open, rows: rows)
     }
 
     private func count(_ features: [NotchFeature]) -> String {
@@ -116,9 +110,6 @@ struct SettingsView: View {
         if page.features.isEmpty { return "" }
         return "\(count(page.features)) ON"
     }
-
-    /// A part of the notch while the notch is switched off.
-    private func pageOff(_ page: SettingsPage) -> Bool { page != .general && !prefs.notch }
 
     private func switches(_ features: [NotchFeature]) -> some View {
         ForEach(features, id: \.self) { feature in
@@ -209,15 +200,10 @@ struct SettingsView: View {
             banner(current)
                 .padding(.bottom, 20)
 
-            if pageOff(current) {
-                offNotice("Notch", isOn: $prefs.notch)
-            }
-
             ScrollView {
                 activities.padding(.bottom, 24)
             }
             .scrollIndicators(.never)
-            .dimmed(pageOff(current))
         }
         .padding(.horizontal, Self.pad)
         .padding(.top, 44)
@@ -285,22 +271,6 @@ struct SettingsView: View {
         }
     }
 
-    /// Says why the page is faded, with a shortcut to the switch in the list.
-    private func offNotice(_ group: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "power").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.accent)
-            Text("The \(group.lowercased()) is off").font(Theme.body).foregroundStyle(Theme.ink)
-            Spacer()
-            pillButton("Turn on") {
-                withAnimation(.easeOut(duration: 0.15)) { isOn.wrappedValue = true }
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 40)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(0.1)))
-        .padding(.bottom, 18)
-    }
-
     /// Agent switches also add or remove Notchy's hooks; if that fails the switch goes back and says why.
     private func toggle(_ feature: NotchFeature) {
         prefs.toggle(feature)
@@ -330,7 +300,7 @@ struct SettingsView: View {
     private func group(@ViewBuilder rows: () -> some View) -> some View {
         VStack(spacing: 0) { rows() }
             .padding(.vertical, 4)
-            .panel()
+            .cardSurface(radius: 16)
     }
 
     private var divider: some View {
@@ -374,16 +344,6 @@ struct SettingsView: View {
     }
 }
 
-private extension View {
-    /// Faded and out of reach while the switch it depends on is off.
-    func dimmed(_ off: Bool) -> some View {
-        opacity(off ? 0.4 : 1).disabled(off)
-    }
-
-    /// Settings groups in the same dark card as the home's.
-    func panel() -> some View { cardSurface(radius: 16) }
-}
-
 extension View {
     /// Near-black, a faint lift at the top and a hairline edge, like the cards on Settings' home.
     func cardSurface(radius: CGFloat = 18, lit: Bool = false) -> some View {
@@ -406,7 +366,6 @@ private struct SettingsCard<Rows: View>: View {
     let page: SettingsPage
     let status: String
     var alert = false
-    var dimmed = false
     var open: (() -> Void)?
     @ViewBuilder let rows: () -> Rows
     @State private var hovering = false
@@ -430,7 +389,6 @@ private struct SettingsCard<Rows: View>: View {
             }
             Spacer(minLength: 8)
             VStack(spacing: 0) { rows() }
-                .disabled(dimmed)
             HStack(spacing: 6) {
                 Capsule().fill(Theme.ink.opacity(0.85)).frame(width: 11, height: 4)
                 Text("Notchy").font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.85))
@@ -453,7 +411,6 @@ private struct SettingsCard<Rows: View>: View {
                 .allowsHitTesting(false)
         }
         .cardSurface(lit: open != nil && hovering)
-        .opacity(dimmed ? 0.45 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onHover { over in withAnimation(.easeOut(duration: 0.18)) { hovering = over } }
         .onTapGesture { open?() }
