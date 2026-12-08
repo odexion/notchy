@@ -4,7 +4,7 @@
 
 <h1 align="center">Notchy</h1>
 
-<p align="center">A light, dot-matrix Dynamic Island for the MacBook notch.</p>
+<p align="center">A light Dynamic Island for the MacBook notch.</p>
 
 <p align="center">
   <a href="https://github.com/odexion/notchy/releases/latest"><img src="https://img.shields.io/github/v/release/odexion/notchy?label=release&color=ff4f29" alt="Latest release"></a>
@@ -44,23 +44,27 @@ Requires an Apple silicon Mac running macOS 14 or later. The installer puts Notc
 <table>
   <tr>
     <td width="50%"><img src="docs/notch-closed.png" alt="The closed notch with album art and a waveform"><br><sub><b>Closed:</b> the track's art and a waveform beside the camera</sub></td>
-    <td width="50%"><img src="docs/notch-peek.png" alt="A finished Claude reply peeking out of the notch"><br><sub><b>Cards:</b> a finished agent reply, a new track, a device</sub></td>
+    <td width="50%"><img src="docs/notch-peek.png" alt="A finished Claude reply peeking out of the notch, named after its chat"><br><sub><b>Cards:</b> a finished agent reply, named after its chat</sub></td>
   </tr>
   <tr>
     <td><img src="docs/notch-timer.png" alt="The timer and alarm tab"><br><sub><b>Timer &amp; alarm:</b> scroll or type a length and a name (<code>tea 3m</code>), recent lengths, and the daily alarm on one line</sub></td>
-    <td><img src="docs/notch-ai.png" alt="The AI tab listing agent sessions"><br><sub><b>AI:</b> Claude Code and Codex sessions with their state and reply</sub></td>
+    <td><img src="docs/notch-ai.png" alt="The AI tab listing agent sessions"><br><sub><b>AI:</b> Claude Code and Codex sessions by chat title, with their state and reply</sub></td>
   </tr>
   <tr>
     <td><img src="docs/notch-ring.png" alt="A finished timer card with +1 min, Repeat and Stop"><br><sub><b>Done:</b> a finished timer with +1 min, Repeat and Stop</sub></td>
     <td><img src="docs/notch-device.png" alt="AirPods connected card"><br><sub><b>Devices:</b> headphones, drives, displays and the network</sub></td>
   </tr>
+  <tr>
+    <td><img src="docs/notch-battery.png" alt="A Battery low card with a battery drawn at 9%"><br><sub><b>Mac:</b> battery, charging, heat and AI limits, as cards like the rest</sub></td>
+    <td><img src="docs/notch-update.png" alt="An update card with a Restart button"><br><sub><b>Updates:</b> a new version drops down with Restart</sub></td>
+  </tr>
 </table>
 
-- **Music:** while a track is loaded, the notch widens to show the album art in dots and a waveform in the art's colors. Hover to open the player, with the seek bar and controls. New tracks peek out for a moment.
-- **Timer & alarm:** a ring of dots empties beside the countdown. Click the time to type a length, with an optional name (`tea 3m`, `1h30`, `90min`, `25`), or scroll up and down to dial it. The last four lengths you started sit underneath. The alarm is one line, with its time, when it next rings and a switch.
-- **AI agents:** turn on **Claude Code** or **Codex** on the **AI Agents** card in Settings. The notch then tells you when a reply finishes or the agent needs your permission. Click the card to bring the terminal forward. With no sessions running, the AI tab shows your Claude and Codex limits.
+- **Music:** while a track is loaded, the notch widens to show the album art in dots and a waveform in a gradient of the art's colors. Hover to open the player, with the seek bar and controls. New tracks peek out for a moment. A paused song stays in the notch, and the controls go straight to the app that played it, so play always reaches the right player.
+- **Timer & alarm:** the dial reads like a kitchen timer, the time out of an hour with a hand that winds round as you set it and sweeps back as it runs. Click the time to type a length, with an optional name (`tea 3m`, `1h30`, `90min`, `25`), or scroll up and down to dial it. The last four lengths you started sit underneath. The alarm is one line, with its time, when it next rings and a switch.
+- **AI agents:** turn on **Claude Code** or **Codex** on the **AI Agents** card in Settings. The notch then tells you when a reply finishes or the agent needs your permission. Each session goes by its chat's title, with the project beside it. Click the card to bring the terminal forward. With no sessions running, the AI tab shows your Claude and Codex limits.
 - **Devices:** cards when the sound output changes, a Bluetooth device connects, the Mac goes offline or comes back, a drive is plugged in (with Eject) or ejected, or a display connects. A green light shows while Caps Lock is on. None of these needs a permission.
-- **Mac:** alerts for plugging in, unplugging, low battery and running hot, and for a Claude or Codex limit dropping under 20% and 10%.
+- **Mac:** cards for plugging in, unplugging, low battery and running hot, with the battery drawn at its real level, and for a Claude or Codex limit dropping under 20% and 10%, with a meter of what's left.
 - **Gestures:** use two fingers on the notch. Swipe down to open, up to close or to dismiss a card, and sideways to change tracks. Scroll on the music tab for the volume.
 - **Haptics:** a light tap on the trackpad for swipes, each step of the timer dial, a card arriving and a timer going off. Clicks get none, since the trackpad already clicks.
 
@@ -89,8 +93,8 @@ Idle, with music loaded and every feature on, it measured 0.0% CPU and a 21 MB m
 
 ## How it gets its data
 
-- **Now Playing:** macOS only lets Apple-signed processes read the system "now playing" session. Notchy therefore loads a small helper library (`Sources/MediaBridge`) inside `/usr/bin/perl` to read it. This is an unofficial workaround that a future macOS update could break. When a player doesn't share its artwork, Notchy looks the track up in the iTunes catalog, sending the title and artist to Apple.
-- **AI agent alerts:** the Claude Code and Codex hooks pass events to Notchy over a local socket in your user's private temporary folder. Notchy only accepts events sent from your own account. Turning an agent on adds Notchy's hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, next to any you already have. Turning it off removes them, and the file's original is kept once as `.notchy-backup`. Codex asks you to approve new hooks once with `/hooks`.
+- **Now Playing:** macOS only lets Apple-signed processes read the system "now playing" session. Notchy therefore loads a small helper library (`Sources/MediaBridge`) inside `/usr/bin/perl` to read it. This is an unofficial workaround that a future macOS update could break. When a player doesn't share its artwork, Notchy looks the track up in the iTunes catalog, sending the title and artist to Apple. Play, pause and skip are sent to the track's own app, since some players give up Now Playing while paused.
+- **AI agent alerts:** the Claude Code and Codex hooks pass events to Notchy over a local socket in your user's private temporary folder. Notchy only accepts events sent from your own account. The hook also looks up the chat's title near the end of Claude Code's transcript; only the title is kept and passed on. Turning an agent on adds Notchy's hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, next to any you already have. Turning it off removes them, and the file's original is kept once as `.notchy-backup`. Codex asks you to approve new hooks once with `/hooks`.
 - **Claude limits** use the sign-in Claude Code stores in your keychain. **Codex limits** use `~/.codex/auth.json`. Each is sent only to its own provider's usage endpoint. Neither endpoint is officially documented, so either may change.
 
 ## Building

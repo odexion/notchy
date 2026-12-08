@@ -158,13 +158,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // would make the list scroll, and scroll views don't render here.
         let features = prefs.notchFeatures
         prefs.notchFeatures.formUnion([.clocks, .usageTab, .claudeCode, .codex])
-        let samples: [(String, String, String, String?)] = [
-            ("claude", "notes", "Stop", "Rewrote the sync script to retry on conflicts."),
-            ("codex", "dotfiles", "UserPromptSubmit", nil),
-            ("claude", "api", "Notification", "Claude needs your permission to use Bash"),
+        let samples: [(String, String, String?, String, String?)] = [
+            ("claude", "notes", "Sync conflicts", "Stop", "Rewrote the sync script to retry on conflicts."),
+            ("codex", "dotfiles", nil, "UserPromptSubmit", nil),
+            ("claude", "api", "Rate limiter", "Notification", "Claude needs your permission to use Bash"),
         ]
-        for (index, (agent, project, event, message)) in samples.enumerated() {
+        for (index, (agent, project, title, event, message)) in samples.enumerated() {
             var info = ["agent": agent, "session": "sample-\(index)", "event": event, "cwd": "/tmp/\(project)"]
+            info["title"] = title
             info["message"] = message
             agents.receive(info)
         }
@@ -173,9 +174,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let window = NotchView.windowSize(notch)
             // Room under the open notch for its shadow.
             let tall = NotchView.openSize(notch, tall: true).height + 22
-            let finished = NotchMessage(icon: Agent.claude.icon, title: "Claude finished", detail: "notchy",
+            let finished = NotchMessage(icon: Agent.claude.icon, title: "Claude finished", detail: "Timer redesign",
                                         body: "Added a notch-only mode and typed timer times.", tint: Theme.done,
-                                        session: AgentSession(id: "a", agent: .claude, project: "notchy", state: .done, since: Date(),
+                                        session: AgentSession(id: "a", agent: .claude, project: "notchy", title: "Timer redesign",
+                                                              state: .done, since: Date(),
                                                               message: "Added a notch-only mode and typed timer times."))
             let waiting = NotchMessage(icon: Agent.claude.icon, title: "Claude needs you", detail: "notchy", alert: true,
                                        tint: Theme.attention,
