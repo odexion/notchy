@@ -177,6 +177,23 @@ import Testing
         #expect(media.title == "Video")
     }
 
+    /// A player that drops Now Playing on pause keeps its song in the notch while the app runs, and loses it once it quits.
+    @Test func keepsAPausedSongWhileItsAppRuns() {
+        let media = NowPlaying()
+        var song = spotify
+        song["bundle"] = "com.apple.finder"  // Always running.
+        song["album"] = "Album"
+        media.receive(song, artwork: nil)
+        media.receive(["playing": false], artwork: nil)
+        #expect(media.title == "Song")
+        #expect(!media.isPlaying)
+
+        song["bundle"] = "com.example.not-running"
+        media.receive(song, artwork: nil)
+        media.receive(["playing": false], artwork: nil)
+        #expect(media.title == nil)
+    }
+
     @Test func ignoresGIFsAndPausedPreviews() {
         let media = NowPlaying()
         var gif = browser

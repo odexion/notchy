@@ -141,3 +141,17 @@ void mb_seek(void *perl, void *cv) {
     setElapsed(atof(value));
     settle();
 }
+
+/// Sends a command (MB_COMMAND) to one app (MB_BUNDLE) even when it isn't the Now Playing app any more, which is
+/// how a player that gives up its session on pause can still be resumed.
+void mb_send_app(void *perl, void *cv) {
+    Boolean (*sendToApp)(int, NSDictionary *, void *, NSString *, int, dispatch_queue_t, void (^)(int, id)) =
+        remote("MRMediaRemoteSendCommandToApp");
+    const char *bundle = getenv("MB_BUNDLE"), *command = getenv("MB_COMMAND");
+    if (!sendToApp || !bundle || !command) return;
+    await(^(dispatch_block_t done) {
+        sendToApp(atoi(command), nil, NULL, @(bundle), 0, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+                  ^(int error, id statuses) { done(); });
+    });
+    settle();
+}

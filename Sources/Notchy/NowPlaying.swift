@@ -12,6 +12,8 @@ final class NowPlaying {
     var isPlaying = false
     var duration: Double?
     private(set) var source: String?
+    /// The app playing the track, which the controls talk to directly.
+    @ObservationIgnored private var bundle: String?
     private var storedArtwork: DotArt?
     private var artworkKey: String?
     @ObservationIgnored private var lookupKey: String?
@@ -179,9 +181,16 @@ final class NowPlaying {
         artworkKey = trackKey
     }
 
-    func playPause() { send("mb_toggle") }
-    func next() { send("mb_next") }
-    func previous() { send("mb_previous") }
+    func playPause() { command(isPlaying ? 1 : 0, else: "mb_toggle") }
+    func next() { command(4, else: "mb_next") }
+    func previous() { command(5, else: "mb_previous") }
+
+    /// Sends a MediaRemote command to the track's own app. Some players give up Now Playing while paused, and a plain
+    /// command would then go to whatever macOS picks, which is often Music. Without a known app, the plain one goes.
+    private func command(_ number: Int, else fallback: String) {
+        guard let bundle else { return send(fallback) }
+        send("mb_send_app", environment: ["MB_BUNDLE": bundle, "MB_COMMAND": String(number)])
+    }
 
     /// Playback position, extrapolated from the last report while playing.
     func position(at date: Date = Date()) -> Double {
@@ -235,6 +244,15 @@ final class NowPlaying {
 
     private func apply(_ info: [String: Any]) {
         let title = (info["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        // Some players drop their Now Playing info a little after pausing. While the app still runs, its song stays,
+        // paused, so play in the notch can pick it up again.
+        if title == nil, self.title != nil, info["playing"] as? Bool != true, let bundle, Self.isRunning(bundle) {
+            elapsed = position()
+            elapsedAt = Date()
+            isPlaying = false
+            return
+        }
+        bundle = title == nil ? nil : info["bundle"] as? String
         self.title = title
         artist = info["artist"] as? String
         isPlaying = title != nil && info["playing"] as? Bool == true
@@ -242,6 +260,10 @@ final class NowPlaying {
         duration = (info["duration"] as? Double).flatMap { $0 > 0 ? $0 : nil }
         elapsed = info["elapsed"] as? Double ?? 0
         elapsedAt = (info["timestamp"] as? Double).map { Date(timeIntervalSince1970: $0) } ?? Date()
+    }
+
+    private static func isRunning(_ bundle: String) -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty
     }
 
     /// From a music app, or anything that names the track's album.
