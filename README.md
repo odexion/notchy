@@ -86,6 +86,7 @@ It also shows:
 
 - A running timer counting down beside the notch. A ringing timer or alarm drops down with Stop.
 - Short alerts for plugging in, unplugging and low battery, for a Claude or Codex limit dropping under 20% and 10%, and for the Mac running hot. Each has its own switch under Activities.
+- Cards like the Dynamic Island's when the sound switches speakers or headphones, a Bluetooth headset, keyboard, mouse, trackpad or controller connects, the Mac goes offline or comes back, a drive is plugged in (with an Eject button) or ejected, or a display connects. A green light beside the notch shows while Caps Lock is on. None of them needs a permission, and each has its own switch under Activities → Devices.
 
 **AI agents:** turn on **Claude Code** or **Codex** under Settings → AI agents, and the notch tells you when a reply in your terminal finishes or the agent needs your permission. Its card shows the project, what happened and the start of the reply, and stays while the pointer is on it; click it to bring the terminal forward. The AI tab lists your sessions with their state (running, needs you, done or stopped) and the start of each reply, and shows your Claude and Codex limits when none are running. Codex asks you to approve new hooks once with `/hooks`. Turning a switch on adds Sidy's hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, next to any you already have. Turning it off removes them again, and the file's original is kept once as `.sidy-backup`.
 

@@ -129,6 +129,7 @@ enum NotchFeature: String, CaseIterable {
     case trackPeek, clocks, battery, limits, heat, usageTab, modulesTab
     case claudeCode, codex
     case countdown, ringing, lowBattery
+    case audioOutput, bluetooth, network, drives, displays, capsLock
 
     /// Off until turned on in Settings. The agents' hooks edit their settings files, so they wait to be asked;
     /// the modules and AI tabs are extras beyond the music the notch is for.
@@ -140,6 +141,7 @@ enum NotchFeature: String, CaseIterable {
     static let tabs: [NotchFeature] = [.modulesTab, .clocks, .usageTab]
     static let musicAndClocks: [NotchFeature] = [.trackPeek, .countdown, .ringing]
     static let system: [NotchFeature] = [.battery, .lowBattery, .heat]
+    static let devices: [NotchFeature] = [.audioOutput, .bluetooth, .network, .drives, .displays, .capsLock]
     static let agents: [NotchFeature] = [.claudeCode, .codex]
 
     /// Alerts split off an older switch; on a Mac that already had that switch, they start the way it was.
@@ -165,6 +167,12 @@ enum NotchFeature: String, CaseIterable {
         case .modulesTab: "Modules tab"
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
+        case .audioOutput: "Sound output"
+        case .bluetooth: "Bluetooth devices"
+        case .network: "Network"
+        case .drives: "Drives"
+        case .displays: "Displays"
+        case .capsLock: "Caps Lock"
         }
     }
 
@@ -189,6 +197,12 @@ enum NotchFeature: String, CaseIterable {
         case .usageTab: "Your agent sessions in the open notch, or your Claude and Codex limits when none are running"
         case .claudeCode: "Tells you when Claude Code finishes or needs you. Adds Sidy's hooks to ~/.claude/settings.json"
         case .codex: "Tells you when Codex finishes. Adds Sidy's hooks to ~/.codex/hooks.json"
+        case .audioOutput: "When the sound switches to other speakers or headphones"
+        case .bluetooth: "When headphones, a keyboard, a mouse, a trackpad or a controller connects or disconnects"
+        case .network: "When the Mac goes offline, comes back, or moves between Wi-Fi and Ethernet"
+        case .drives: "When a drive is plugged in, with a button to eject it, and when it's safe to remove"
+        case .displays: "When an external display connects or disconnects"
+        case .capsLock: "A green light beside the notch while Caps Lock is on"
         }
     }
 }

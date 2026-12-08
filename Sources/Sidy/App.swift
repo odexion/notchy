@@ -27,13 +27,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let clocks = Clocks()
     let notes = Notes()
     let agents = Agents()
+    lazy var devices = DeviceEvents(prefs: prefs)
     let autoHide = AutoHide()
 
     private var panel: SidebarPanel!
     private lazy var notch = NotchController(prefs: prefs) { [unowned self] size, events in
         AnyView(NotchView(notch: size, events: events, openSettings: { [weak self] in self?.showSettings(.notch) })
             .environment(prefs).environment(media).environment(clocks).environment(system).environment(usage)
-            .environment(agents).environment(notes))
+            .environment(agents).environment(notes).environment(devices))
     }
     private var statusItem: NSStatusItem!
     private let updateItem = NSMenuItem(title: "", action: #selector(installUpdate), keyEquivalent: "")
@@ -68,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         media.start()
         clocks.start()
         agents.start()
+        devices.start()
         AgentHooks.refresh(prefs)
 
         panel = SidebarPanel()
@@ -322,6 +324,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ("closed", .closed, .music, nil, notch.height + 24),
                 ("peek", .peek, .music, finished, notch.height + 90),
                 ("peek-waiting", .peek, .music, waiting, notch.height + 90),
+                ("peek-device", .peek, .music, NotchMessage(icon: .symbol("airpodspro"), title: "AirPods Pro", detail: "Connected",
+                                                            device: true), notch.height + 70),
+                ("peek-drive", .peek, .music, NotchMessage(icon: .symbol("externaldrive.fill"), title: "Backup", detail: "412 GB free",
+                                                           device: true, button: ("Eject", {})), notch.height + 70),
                 ("music", .open, .music, nil, tall),
                 ("modules", .open, .modules, nil, open),
                 ("timer", .open, .clocks, nil, tall),
@@ -331,7 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let view = NotchView(notch: notch, phase: phase, tab: tab, message: message)
                     .frame(width: window.width, height: height, alignment: .top)
                     .environment(prefs).environment(media).environment(clocks).environment(system).environment(usage)
-                    .environment(agents).environment(notes)
+                    .environment(agents).environment(notes).environment(devices)
                     .background(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.13)], startPoint: .top, endPoint: .bottom))
                 let renderer = ImageRenderer(content: view)
                 renderer.scale = 2

@@ -19,6 +19,10 @@ struct NotchMessage {
     var action: (() -> Void)?
     /// The agent session a finished reply or a request for attention comes from; it gets a fuller card.
     var session: AgentSession?
+    /// A device, network, drive or display change, shown as a card like the agents'.
+    var device = false
+    /// A button on a device card, like Eject for a drive.
+    var button: (title: String, action: () -> Void)?
 }
 
 /// Music in the notch. Closed it hugs the camera housing, widening for the track, a running timer or a working agent.
@@ -37,6 +41,8 @@ struct NotchView: View {
     private static let ringHeight: CGFloat = 40
     /// An agent's card under the notch.
     private static let agentHeight: CGFloat = 66
+    /// A device's card under the notch.
+    private static let deviceHeight: CGFloat = 50
     /// Keeps the ears' contents clear of the shoulders and bottom corners.
     private static let earInset: CGFloat = 14
     /// Space between the open notch's straight sides and its contents, so nothing crowds the bottom curves.
@@ -73,6 +79,7 @@ struct NotchView: View {
     @Environment(AIUsage.self) private var usage
     @Environment(SystemMonitor.self) private var system
     @Environment(Agents.self) private var agents
+    @Environment(DeviceEvents.self) private var devices
     @State private var phase: Phase
     @State private var tab: Tab
     @State private var message: NotchMessage?
@@ -134,11 +141,16 @@ struct NotchView: View {
             guard let session = announcement.flatMap({ agents.session($0.session) }), prefs.has(session.agent.feature) else { return }
             peek(message(for: session), for: Self.cardDuration(session.state))
         }
+        .onChange(of: devices.latest?.id) { _, _ in
+            if let event = devices.latest { show(event) }
+        }
         // Stopping a ringing timer or alarm leaves hovering on its tab for a while.
         .onChange(of: ringing) { _, _ in
             noteTab = (.clocks, Date() + Self.noteLinger)
         }
         .onAppear {
+            // A display coming or going rebuilds the notch's panels; a change that arrived just then still shows.
+            if let event = devices.latest, -event.date.timeIntervalSinceNow < 3 { show(event) }
             events.scroll = scroll
             // Clicking away from a time being typed ends the typing, which lets the notch close.
             events.resigned = { if clocks.editing != nil { clocks.editing = nil } }
@@ -162,6 +174,10 @@ struct NotchView: View {
     }
     /// The agent session whose card is peeking out, if any.
     private var agentPeek: AgentSession? { phase == .peek ? message?.session : nil }
+    /// The device change whose card is peeking out, if any.
+    private var devicePeek: NotchMessage? { phase == .peek && message?.device == true ? message : nil }
+    /// An agent's or a device's card is out; it has the notch to itself and stays while the pointer is on it.
+    private var cardPeek: Bool { agentPeek != nil || devicePeek != nil }
     /// The AI tab has more sessions than its three rows show, so two-finger scrolls belong to its list.
     private var agentsScroll: Bool { phase == .open && page == .ai && agents.sessions.count > 3 }
 
@@ -188,7 +204,7 @@ struct NotchView: View {
     }
 
     /// Width of each side of the closed notch, the same for music and a countdown so it never grows past that.
-    private var ear: CGFloat { playing || timing || agentWorking != nil ? notch.height + 12 : 0 }
+    private var ear: CGFloat { playing || timing || agentWorking != nil || devices.capsLock ? notch.height + 12 : 0 }
     /// Art, timer ring and equalizer size, so they fit menu-bar-high stand-ins too.
     private var glyph: CGFloat { min(20, notch.height - 10) }
 
@@ -200,6 +216,8 @@ struct NotchView: View {
         case .ringing: return CGSize(width: max(roomy, 320), height: notch.height + Self.ringHeight)
         case .peek where agentPeek != nil:
             return CGSize(width: max(roomy, 410), height: notch.height + Self.agentHeight)
+        case .peek where devicePeek != nil:
+            return CGSize(width: max(roomy, 340), height: notch.height + Self.deviceHeight)
         case .peek:
             let tall = message?.body != nil
             return CGSize(width: roomy + (tall ? 40 : 0), height: notch.height + (tall ? Self.peekTallHeight : Self.peekHeight))
@@ -210,7 +228,7 @@ struct NotchView: View {
     /// Where the album art sits: in the left ear while closed, peeking or ringing, and at the top left
     /// of the open music tab. Nil while nothing plays or another tab is open.
     private var artPlacement: (center: CGPoint, side: CGFloat)? {
-        guard playing, agentPeek == nil else { return nil }
+        guard playing, !cardPeek else { return nil }
         switch look {
         case .closed, .peek, .ringing:
             return (CGPoint(x: Self.earInset + glyph / 2, y: notch.height / 2), glyph)
@@ -224,7 +242,7 @@ struct NotchView: View {
         switch look {
         case .open: NotchShape(top: 16, bottom: 26)
         case .ringing: NotchShape(top: 8, bottom: 18)
-        case .peek: NotchShape(top: 8, bottom: agentPeek == nil ? 16 : 24)
+        case .peek: NotchShape(top: 8, bottom: agentPeek != nil ? 24 : devicePeek != nil ? 22 : 16)
         case .closed: NotchShape(top: 6, bottom: notch.height * 0.4)
         }
     }
@@ -236,6 +254,8 @@ struct NotchView: View {
             ears
             if let session = agentPeek {
                 AgentAlert(session: session).frame(height: Self.agentHeight).transition(.notchContent)
+            } else if let device = devicePeek {
+                DeviceAlert(message: device) { phase = .closed }.frame(height: Self.deviceHeight).transition(.notchContent)
             } else if phase == .peek {
                 peekLine.transition(.notchContent)
             }
@@ -243,7 +263,7 @@ struct NotchView: View {
         .frame(width: size.width)
     }
 
-    /// Art (or the timer's ring) left of the camera; the countdown (or equalizer) right of it.
+    /// Art (or the timer's ring) left of the camera; the countdown, a Caps Lock light or the waveform right of it.
     private var ears: some View {
         HStack(spacing: 0) {
             Group {
@@ -256,7 +276,7 @@ struct NotchView: View {
                 }
             }
             .frame(width: glyph, height: glyph)
-            .opacity(agentPeek == nil ? 1 : 0)  // An agent's card has the stage to itself.
+            .opacity(cardPeek ? 0 : 1)  // A card has the stage to itself.
             .transition(.notchContent)
             .padding(.leading, Self.earInset)
             .frame(width: max(ear, 1), alignment: .leading)
@@ -271,6 +291,12 @@ struct NotchView: View {
                         .foregroundStyle(clocks.timerRunning ? Theme.accent : Theme.muted)
                         .fixedSize()
                         .padding(.trailing, Self.earInset)
+                } else if devices.capsLock {
+                    Image(systemName: "capslock.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.done)
+                        .padding(.trailing, Self.earInset)
+                        .help("Caps Lock is on")
                 } else if playing {
                     Waveform(playing: media.isPlaying, colors: media.palette).frame(width: 18, height: min(16, glyph - 4))
                         .padding(.trailing, Self.earInset)
@@ -278,7 +304,7 @@ struct NotchView: View {
                     DotSpinner(color: Theme.accent).frame(width: glyph - 2, height: glyph - 2).padding(.trailing, Self.earInset)
                 }
             }
-            .opacity(agentPeek == nil ? 1 : 0)
+            .opacity(cardPeek ? 0 : 1)
             .transition(.notchContent)
             .frame(width: max(ear, 1), alignment: .trailing)
         }
@@ -609,9 +635,9 @@ struct NotchView: View {
     private func hover(_ inside: Bool) {
         self.inside = inside
         hoverWork?.cancel()
-        // An agent's card stays put while the pointer is on it, so it can be read and its Open button reached,
+        // A card stays put while the pointer is on it, so it can be read and its button reached,
         // and goes a moment after the pointer leaves. Clicking or swiping down still opens the notch.
-        if agentPeek != nil {
+        if cardPeek {
             peekWork?.cancel()
             if !inside { dismissPeek(after: Self.cardLinger) }
             return
@@ -642,19 +668,28 @@ struct NotchView: View {
     }
 
     private func peek(_ message: NotchMessage? = nil, for seconds: Double? = nil) {
-        // A new track or a battery note doesn't push an agent's card away before it's been seen.
-        guard phase != .open, message?.session != nil || agentPeek == nil else { return }
+        // A new track or a battery note doesn't push an agent's card away before it's been seen,
+        // and a new track doesn't push a device's card away either.
+        guard phase != .open, message?.session != nil || agentPeek == nil, message != nil || devicePeek == nil else { return }
         self.message = message
         phase = .peek
         let seconds = seconds ?? (message == nil ? 3 : 4)
         // A new track has no message and belongs to the music tab.
         noteTab = (message?.tab ?? .music, Date() + seconds + Self.noteLinger)
-        if message?.session != nil {
+        if message?.session != nil || message?.device == true {
             alertTap(message?.session?.state == .waiting ? .levelChange : .generic)
             // The pointer may already rest on the notch; then the card waits for it to leave.
             if inside { peekWork?.cancel(); return }
         }
         dismissPeek(after: seconds)
+    }
+
+    /// A device change as a card, if its switch is on. A card with a button stays a little longer.
+    private func show(_ event: DeviceEvent) {
+        guard prefs.has(event.feature) else { return }
+        peek(NotchMessage(icon: .symbol(event.symbol), title: event.title, detail: event.detail, alert: event.alert,
+                          action: event.action, device: true, button: event.button),
+             for: event.button == nil ? 3.5 : 6)
     }
 
     private func dismissPeek(after seconds: Double) {
@@ -739,6 +774,52 @@ struct NotchView: View {
         let work = DispatchWorkItem { volume = nil }
         volumeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+    }
+}
+
+/// A device, network, drive or display change as a card under the notch: its symbol on a disc, what it is
+/// and what happened, and a button when there's something to do, like Eject.
+struct DeviceAlert: View {
+    let message: NotchMessage
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().fill(.white.opacity(0.1))
+                IconView(icon: message.icon)
+                    .frame(width: 17, height: 17)
+                    .foregroundStyle(message.alert ? Theme.accent : Theme.ink)
+            }
+            .frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(message.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                Text(message.detail)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(message.alert ? Theme.accent : Theme.muted)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 8)
+            if let button = message.button {
+                Button {
+                    button.action()
+                    dismiss()
+                } label: {
+                    Text(button.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 13)
+                        .frame(height: 24)
+                        .background(Capsule().fill(Theme.ink))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 4)
     }
 }
 

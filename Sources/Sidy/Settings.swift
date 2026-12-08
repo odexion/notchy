@@ -252,6 +252,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 22) {
             featureSection("Music & clocks", NotchFeature.musicAndClocks)
             featureSection("Mac", NotchFeature.system)
+            featureSection("Devices", NotchFeature.devices)
             section("AI") {
                 featureRow(.limits)
                 divider

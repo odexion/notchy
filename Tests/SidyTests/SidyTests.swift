@@ -1,3 +1,5 @@
+import AppKit
+import CoreAudio
 import CryptoKit
 import Foundation
 import Testing
@@ -230,5 +232,42 @@ import Testing
 
     @Test func givesNothingForGrayArt() {
         #expect(DotArt.palette(Array(repeating: SIMD3(0.4, 0.4, 0.4), count: 100)).isEmpty)
+    }
+}
+
+@Suite struct DeviceEventTests {
+    typealias Network = DeviceEvents.Network
+
+    @Test func namesSoundOutputs() {
+        #expect(DeviceEvents.audioSymbol(name: "Zaf's AirPods Pro", transport: kAudioDeviceTransportTypeBluetooth) == "airpodspro")
+        #expect(DeviceEvents.audioSymbol(name: "AirPods Max", transport: kAudioDeviceTransportTypeBluetooth) == "airpodsmax")
+        #expect(DeviceEvents.audioSymbol(name: "WH-1000XM5", transport: kAudioDeviceTransportTypeBluetooth) == "headphones")
+        #expect(DeviceEvents.audioSymbol(name: "MacBook Pro Speakers", transport: kAudioDeviceTransportTypeBuiltIn) == "laptopcomputer")
+        #expect(DeviceEvents.audioSymbol(name: "LG UltraFine", transport: kAudioDeviceTransportTypeDisplayPort) == "tv")
+    }
+
+    @Test func namesBluetoothInputsAndSkipsTheirExtraInterfaces() {
+        #expect(DeviceEvents.hidSymbol(page: 1, usage: 6, product: "Magic Keyboard") == "keyboard")
+        #expect(DeviceEvents.hidSymbol(page: 1, usage: 2, product: "MX Master 3") == "computermouse")
+        #expect(DeviceEvents.hidSymbol(page: 1, usage: 5, product: "DualSense") == "gamecontroller")
+        #expect(DeviceEvents.hidSymbol(page: 1, usage: 2, product: "Magic Trackpad") == "hand.point.up.left")
+        #expect(DeviceEvents.hidSymbol(page: 12, usage: 1, product: "Magic Keyboard") == nil)
+    }
+
+    @Test func describesNetworkChanges() {
+        let wifi = Network(online: true, link: .wifi), wired = Network(online: true, link: .wired)
+        let offline = Network(online: false, link: .other)
+        #expect(DeviceEvents.networkChange(from: wifi, to: offline)?.title == "Offline")
+        #expect(DeviceEvents.networkChange(from: wifi, to: offline)?.alert == true)
+        #expect(DeviceEvents.networkChange(from: offline, to: wifi)?.detail == "Back online")
+        #expect(DeviceEvents.networkChange(from: wifi, to: wired)?.title == "Ethernet")
+        #expect(DeviceEvents.networkChange(from: wifi, to: wifi) == nil)
+        #expect(DeviceEvents.networkChange(from: offline, to: offline) == nil)
+    }
+
+    @Test func everySymbolExists() {
+        for symbol in DeviceEvents.symbols {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
+        }
     }
 }
