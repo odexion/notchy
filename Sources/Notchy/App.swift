@@ -34,7 +34,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .environment(agents).environment(devices))
     }
     private var statusItem: NSStatusItem!
-    private let notchItem = NSMenuItem(title: "Show Notch", action: #selector(toggleNotch), keyEquivalent: "")
     private let updateItem = NSMenuItem(title: "", action: #selector(installUpdate), keyEquivalent: "")
     private let updateSeparator = NSMenuItem.separator()
     private let updateDot = NSView()
@@ -96,13 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(updateItem)
         menu.addItem(updateSeparator)
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        notchItem.target = self
-        menu.addItem(notchItem)
         menu.addItem(withTitle: "Refresh AI Usage", action: #selector(refreshUsage), keyEquivalent: "r").target = self
         menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Notchy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        menu.delegate = self
         statusItem.menu = menu
 
         updater.onChange = { [weak self] in self?.showUpdateState() }
@@ -130,7 +126,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func installUpdate() { updater.install() }
     @objc func checkForUpdates() { updater.check(manual: true) }
 
-    @objc func toggleNotch() { prefs.notch.toggle() }
     @objc func refreshUsage() { usage.refresh() }
 
     @objc func openSettings() {
@@ -257,13 +252,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
         return image.tiffRepresentation ?? Data()
-    }
-}
-
-extension AppDelegate: NSMenuDelegate {
-    /// The notch can also be switched in Settings, so the checkmark is read fresh each time the menu opens.
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        notchItem.state = prefs.notch ? .on : .off
     }
 }
 
