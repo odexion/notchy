@@ -38,7 +38,7 @@ struct IconView: View {
 }
 
 /// A battery drawn to fit its space: a rounded case and a cap, filled to the real level. Green with a bolt while
-/// charging, orange at 20% and under, otherwise the color it's given.
+/// charging, orange at 20% and under, otherwise the color it's given. The case stays gray so only the fill speaks.
 struct BatteryGlyph: View {
     let level: Double
     let charging: Bool
@@ -54,7 +54,7 @@ struct BatteryGlyph: View {
             HStack(spacing: width * 0.03) {
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
-                        .strokeBorder(.foreground.opacity(0.45), lineWidth: line)
+                        .strokeBorder(Color(white: 0.55), lineWidth: line)
                     RoundedRectangle(cornerRadius: height * 0.16, style: .continuous)
                         .fill(fill)
                         .frame(width: max(height * 0.2, (body - inset * 2) * min(max(level, 0), 1)))
@@ -68,7 +68,7 @@ struct BatteryGlyph: View {
                     }
                 }
                 .frame(width: body, height: height)
-                Capsule().fill(.foreground.opacity(0.45)).frame(width: cap, height: height * 0.36)
+                Capsule().fill(Color(white: 0.55)).frame(width: cap, height: height * 0.36)
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
