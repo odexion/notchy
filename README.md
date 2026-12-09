@@ -66,13 +66,14 @@ Requires an Apple silicon Mac running macOS 14 or later. The installer puts Notc
 - **Devices:** cards when the sound output changes, a Bluetooth device connects, the Mac goes offline or comes back, a drive is plugged in (with Eject) or ejected, or a display connects. A green light shows while Caps Lock is on. None of these needs a permission.
 - **Mac:** cards for plugging in, unplugging, low battery and running hot, with the battery drawn at its real level, and for a Claude or Codex limit dropping under 20% and 10%, with a meter of what's left.
 - **Gestures:** use two fingers on the notch. Swipe down to open, up to close or to dismiss a card, and sideways to change tracks. Scroll on the music tab for the volume.
+- **Bongo Cat:** a small cat in the menu bar drums along while you type, after [kitgore/BongoCat](https://github.com/kitgore/BongoCat) for VS Code. It starts on the second key in quick succession, so a lone key doesn't wake it. It's off until you turn it on in the **Bongo Cat** strip at the bottom of Settings, and it needs Input Monitoring.
 - **Haptics:** a light tap on the trackpad for swipes, each step of the timer dial, a card arriving and a timer going off. Clicks get none, since the trackpad already clicks.
 
 <p align="center">
   <img src="docs/settings.png" width="560" alt="Settings: six dark cards on one screen, each with a still stippled orange picture, a two-line name, its number and its switches">
 </p>
 
-Every part has its own switch in Settings, all on one screen: each card holds its own switches, and only **Live Activities**, with 13 of them, opens a page of its own. Open Settings from the gear in the open notch, or by opening Notchy again (from Spotlight, Launchpad or Finder) while it runs. Notchy has no menu bar icon and no Dock icon: everything lives in the notch and Settings. On displays without a notch, Notchy hangs from the middle of the menu bar.
+Every part has its own switch in Settings, all on one screen: each card holds its own switches, and only **Live Activities**, with 13 of them, opens a page of its own. Open Settings from the gear in the open notch, or by opening Notchy again (from Spotlight, Launchpad or Finder) while it runs. Notchy has no Dock icon, and no menu bar icon apart from Bongo Cat when it's on: everything lives in the notch and Settings. On displays without a notch, Notchy hangs from the middle of the menu bar.
 
 ## Updating
 
@@ -86,6 +87,7 @@ Everything is driven by events, not timers:
 - The clock ticks only while a timer runs. With only the alarm set, it wakes once, when the alarm is due.
 - Animations (the waveform, the agent spinner) run only while they're on screen and something is moving.
 - Claude and Codex limits are fetched every 5 minutes only while the AI tab or the limit warnings are on. They pause while the displays sleep.
+- Bongo Cat hears keys as macOS sends them. Until Input Monitoring is granted, it checks for the permission every 3 seconds, and only while it's switched on.
 - The update check asks GitHub once at launch and then every 6 hours.
 - The one poll left is Caps Lock, twice a second. macOS has no notification for it without Accessibility access. It runs only while its light is switched on and the displays are awake.
 
@@ -95,6 +97,7 @@ Idle, with music loaded and every feature on, it measured 0.0% CPU and a 21 MB m
 
 - **Now Playing:** macOS only lets Apple-signed processes read the system "now playing" session. Notchy therefore loads a small helper library (`Sources/MediaBridge`) inside `/usr/bin/perl` to read it. This is an unofficial workaround that a future macOS update could break. When a player doesn't share its artwork, Notchy looks the track up in the iTunes catalog, sending the title and artist to Apple. Play, pause and skip are sent to the track's own app, since some players give up Now Playing while paused.
 - **AI agent alerts:** the Claude Code and Codex hooks pass events to Notchy over a local socket in your user's private temporary folder. Notchy only accepts events sent from your own account. The hook also looks up the chat's title near the end of Claude Code's transcript; only the title is kept and passed on. Turning an agent on adds Notchy's hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, next to any you already have. Turning it off removes them, and the file's original is kept once as `.notchy-backup`. Codex asks you to approve new hooks once with `/hooks`.
+- **Bongo Cat** listens to key presses through a listen-only event tap, which is why it needs Input Monitoring. It only notes that a key went down, never which key, and keeps nothing.
 - **Claude limits** use the sign-in Claude Code stores in your keychain. **Codex limits** use `~/.codex/auth.json`. Each is sent only to its own provider's usage endpoint. Neither endpoint is officially documented, so either may change.
 
 ## Building
@@ -113,8 +116,9 @@ swift scripts/make-icon.swift  # regenerate the app icon
 
 Releases are signed with the private key at `~/.config/notchy/update-signing-key` (or `$NOTCHY_SIGNING_KEY`), made with `swift scripts/sign-update.swift keygen`. Keep a copy somewhere safe: without it, installed copies can't take another update.
 
-Notchy has no menu bar icon or Dock icon. Open it again while it runs to get to Settings.
+Notchy has no Dock icon. Open it again while it runs to get to Settings.
 
 ## Credits
 
+- The Bongo Cat drawings are the font from [kitgore/BongoCat](https://github.com/kitgore/BongoCat), under the MIT license (`Resources/BongoCat-LICENSE.txt`).
 - Claude and OpenAI marks from [Simple Icons](https://simpleicons.org). They are trademarks of their respective owners.

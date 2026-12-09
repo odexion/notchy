@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let agents = Agents()
     lazy var devices = DeviceEvents(prefs: prefs)
     let updater = Updater()
+    lazy var bongo = BongoCat(prefs: prefs)
 
     private lazy var notch = NotchController(prefs: prefs) { [unowned self] size, events in
         AnyView(NotchView(notch: size, events: events, openSettings: { [weak self] in self?.openSettings() })
@@ -51,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         clocks.start()
         agents.start()
         devices.start()
+        bongo.pace()
         AgentHooks.refresh(prefs)
 
         // Nothing to look at while the displays sleep, so the AI limits wait too.
@@ -68,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         prefs.onLayoutChange = { [weak self] in
             self?.notch.update()
             self?.devices.paceCapsLock()
+            self?.bongo.pace()
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             self?.notch.update()

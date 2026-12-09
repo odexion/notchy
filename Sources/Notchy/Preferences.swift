@@ -109,10 +109,11 @@ enum NotchFeature: String, CaseIterable {
     case claudeCode, codex
     case countdown, ringing, lowBattery
     case audioOutput, bluetooth, network, drives, displays, capsLock
+    case bongoCat
 
     /// Off until turned on in Settings. The agents' hooks edit their settings files, so they wait to be asked;
     /// the AI tab is an extra beyond the music the notch is for.
-    static let optIn: Set<NotchFeature> = [.scrollVolume, .claudeCode, .codex, .usageTab]
+    static let optIn: Set<NotchFeature> = [.scrollVolume, .claudeCode, .codex, .usageTab, .bongoCat]
 
     static let behavior: [NotchFeature] = [.hover, .haptics, .hideInFullScreen]
     static let gestures: [NotchFeature] = [.swipeTracks, .swipeOpen, .scrollVolume]
@@ -151,6 +152,7 @@ enum NotchFeature: String, CaseIterable {
         case .drives: "Drives"
         case .displays: "Displays"
         case .capsLock: "Caps Lock"
+        case .bongoCat: "Bongo Cat"
         }
     }
 
@@ -180,6 +182,7 @@ enum NotchFeature: String, CaseIterable {
         case .drives: "When a drive is plugged in, with a button to eject it, and when it's safe to remove"
         case .displays: "When an external display connects or disconnects"
         case .capsLock: "A green light beside the notch while Caps Lock is on"
+        case .bongoCat: "A cat in the menu bar drums along while you type. Needs Input Monitoring; it only sees that a key went down, not which"
         }
     }
 }

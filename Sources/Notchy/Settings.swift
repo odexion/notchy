@@ -4,7 +4,7 @@ import SwiftUI
 /// One screen of cards, one per part of Notchy, each with a still stippled picture behind it, its number and its
 /// switches right on it. Only Live Activities, with too many switches for a card, opens a page of its own.
 struct SettingsView: View {
-    static let size = CGSize(width: 780, height: 724)
+    static let size = CGSize(width: 780, height: 792)
     private static let pad: CGFloat = 28
     private static let gap: CGFloat = 12
 
@@ -79,11 +79,32 @@ struct SettingsView: View {
                 }
                 card(.general) { general }
             }
+            bongoStrip
         }
         .padding(.horizontal, Self.pad)
         .padding(.top, 44)
         .padding(.bottom, Self.pad)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// A small setting of its own for the menu bar cat, under the cards.
+    private var bongoStrip: some View {
+        HStack(spacing: 14) {
+            if let font = BongoCat.font {
+                Text("bc").font(Font(font.withSize(26) as CTFont)).foregroundStyle(Theme.ink)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Bongo Cat").font(.system(size: 13.5)).foregroundStyle(Theme.ink)
+                Text("Drums in the menu bar while you type. Needs Input Monitoring")
+                    .font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+            }
+            Spacer()
+            Toggle("", isOn: Binding(get: { prefs.has(.bongoCat) }, set: { _ in toggle(.bongoCat) }))
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 56)
+        .cardSurface()
+        .help(NotchFeature.bongoCat.detail)
     }
 
     private static let activityGroups: [(String, [NotchFeature])] = [
